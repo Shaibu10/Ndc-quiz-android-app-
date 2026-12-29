@@ -33,6 +33,33 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+              echo "::error::Firebase configuration is missing. Add the app's google-services.json as the GOOGLE_SERVICES_JSON Actions secret."
+              exit 1
+            fi
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("app/google-services.json").read_text())
+          package_name = "com.aistudio.quizapp.abcdef"
+          if not any(
+              client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              == package_name
+              for client in config.get("client", [])
+          ):
+              raise SystemExit(
+                  f"google-services.json has no client for application ID {package_name}"
+              )
+          PY
+
       - name: Make gradlew executable
         run: chmod +x gradlew
 
@@ -107,6 +134,34 @@ jobs:
       - name: Set up Gradle
         if: steps.signing.outputs.configured == 'true'
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore Firebase configuration
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+              echo "::error::Firebase configuration is missing. Add the app's google-services.json as the GOOGLE_SERVICES_JSON Actions secret."
+              exit 1
+            fi
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("app/google-services.json").read_text())
+          package_name = "com.aistudio.quizapp.abcdef"
+          if not any(
+              client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              == package_name
+              for client in config.get("client", [])
+          ):
+              raise SystemExit(
+                  f"google-services.json has no client for application ID {package_name}"
+              )
+          PY
 
       - name: Make gradlew executable
         if: steps.signing.outputs.configured == 'true'
