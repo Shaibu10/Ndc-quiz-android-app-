@@ -291,8 +291,18 @@ class SupabaseOfflineFirstQuizRepository(
 
             _currentUserState.value = user
             val isAdmin = user.role == "Admin" || user.role == "Super Admin"
-            FirebaseFirestoreSync.startRealtimeSync(quizAppDao, isAdmin = isAdmin)
-            addAuditLog("USER_LOGIN", "Google Sign-In: ${user.fullName}")
+            try {
+                FirebaseFirestoreSync.startRealtimeSync(quizAppDao, isAdmin = isAdmin)
+            } catch (e: Exception) {
+                Log.w("QuizRepository", "Realtime sync failed to start on login: ${e.message}", e)
+            }
+            try {
+                addAuditLog("USER_LOGIN", "Google Sign-In: ${user.fullName}")
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w("QuizRepository", "Audit log insert failed on login: ${e.message}", e)
+            }
             launchCloudWrite("initial sync") {
                 FirebaseFirestoreSync.performanceCompleteSync(quizAppDao, isAdmin = isAdmin)
             }

@@ -11,6 +11,7 @@ import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -35,6 +37,9 @@ class AuthViewModel(
 
     private val _authError = MutableStateFlow<String?>(null)
     val authError = _authError.asStateFlow()
+
+    private val _authStatus = MutableStateFlow<String?>(null)
+    val authStatus = _authStatus.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
@@ -97,28 +102,51 @@ class AuthViewModel(
         _authError.value = message
     }
 
+    fun setAuthStatus(message: String?) {
+        _authStatus.value = message
+    }
+
     fun onGoogleAuthenticated(firebaseUser: FirebaseUser, onMainSuccess: (UserEntity) -> Unit) {
         viewModelScope.launch {
             _isLoading.value = true
             _authError.value = null
-            val result = repository.signInWithGoogle(
-                firebaseUid = firebaseUser.uid,
-                email = firebaseUser.email ?: "",
-                fullName = firebaseUser.displayName ?: "",
-                photoUrl = firebaseUser.photoUrl?.toString() ?: "",
-                isEmailVerified = firebaseUser.isEmailVerified
-            )
-            result.fold(
-                onSuccess = { user ->
-                    userPreferences.saveUserId(user.id)
-                    _isLoading.value = false
-                    onMainSuccess(user)
-                },
-                onFailure = { error ->
-                    _isLoading.value = false
-                    _authError.value = error.message ?: "Google Sign-In failed."
-                }
-            )
+            _authStatus.value = "Loading your profile…"
+            var authenticatedUser: UserEntity? = null
+            try {
+                val result = repository.signInWithGoogle(
+                    firebaseUid = firebaseUser.uid,
+                    email = firebaseUser.email ?: "",
+                    fullName = firebaseUser.displayName ?: "",
+                    photoUrl = firebaseUser.photoUrl?.toString() ?: "",
+                    isEmailVerified = firebaseUser.isEmailVerified
+                )
+                result.fold(
+                    onSuccess = { user ->
+                        try {
+                            withTimeoutOrNull(3_000L) {
+                                userPreferences.saveUserId(user.id)
+                            }
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            Log.w("AuthViewModel", "Failed saving userId preference: ${e.message}")
+                        }
+                        authenticatedUser = user
+                    },
+                    onFailure = { error ->
+                        _authError.value = error.message ?: "Google Sign-In failed."
+                    }
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.e("AuthViewModel", "Unexpected error finalizing Google Sign-In", e)
+                _authError.value = e.localizedMessage ?: "Failed to finish Google Sign-In."
+            } finally {
+                _authStatus.value = null
+                _isLoading.value = false
+            }
+            authenticatedUser?.let { onMainSuccess(it) }
         }
     }
 

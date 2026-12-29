@@ -380,25 +380,12 @@ fun LoginScreen(
 
     val isLoading by authViewModel.isLoading.collectAsStateWithLifecycle()
     val authError by authViewModel.authError.collectAsStateWithLifecycle()
+    val authStatus by authViewModel.authStatus.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    var autoSignInJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-
-    LaunchedEffect(Unit) {
-        autoSignInJob = attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = { firebaseUser ->
-                authViewModel.onGoogleAuthenticated(firebaseUser) { user ->
-                    onLoginSuccess(user)
-                }
-            },
-            onUnauthenticated = {},
-            scope = scope
-        )
-    }
+    // Note: Returning Firebase Auth sessions are restored automatically in AuthViewModel.init.
+    // Avoiding a concurrent silent Credential Manager request here prevents bottom-sheet locks
+    // and silent cancellations when the user taps "Sign in with Google".
 
     Box(
         modifier = Modifier
@@ -562,10 +549,24 @@ fun LoginScreen(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     if (isLoading) {
-                        CircularProgressIndicator(
-                            color = NDCGold,
-                            modifier = Modifier.align(Alignment.CenterHorizontally).size(28.dp)
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CircularProgressIndicator(
+                                color = NDCGold,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = authStatus ?: "Signing in…",
+                                color = NDCGold,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("login_status_text")
+                            )
+                        }
                     } else {
                         Button(
                             onClick = {
@@ -608,16 +609,40 @@ fun LoginScreen(
                                 }
                             },
                             onAuthError = { errorMsg ->
+                                authViewModel.setAuthStatus(null)
                                 authViewModel.setAuthError(errorMsg)
+                                Toast.makeText(context, errorMsg, Toast.LENGTH_LONG).show()
+                            },
+                            onAuthCancelled = { reason ->
+                                authViewModel.setAuthStatus(null)
+                                if (!reason.isNullOrBlank()) {
+                                    authViewModel.setAuthError(reason)
+                                    Toast.makeText(context, reason, Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            onStatusChange = { status ->
+                                authViewModel.setAuthStatus(status)
                             },
                             onBeforeSignIn = {
-                                autoSignInJob?.cancel()
-                                autoSignInJob = null
                                 authViewModel.setAuthError(null)
                             },
                             modifier = Modifier.fillMaxWidth(),
                             contentColor = Color.White
                         )
+
+                        authStatus?.let { statusMsg ->
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = statusMsg,
+                                color = NDCGold,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("google_signin_status_text")
+                            )
+                        }
                     }
                 }
             }

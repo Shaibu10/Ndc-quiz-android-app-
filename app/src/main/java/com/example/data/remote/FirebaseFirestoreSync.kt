@@ -73,6 +73,7 @@ object FirebaseFirestoreSync {
 
     private suspend fun <T> Task<T>.awaitTask(): T? = suspendCancellableCoroutine { continuation ->
         addOnCompleteListener { task ->
+            if (!continuation.isActive) return@addOnCompleteListener
             if (task.isSuccessful) {
                 continuation.resume(task.result)
             } else {
