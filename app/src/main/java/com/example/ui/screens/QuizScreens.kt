@@ -384,8 +384,10 @@ fun LoginScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
+    var autoSignInJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     LaunchedEffect(Unit) {
-        attemptAutoSignIn(
+        autoSignInJob = attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
             onAuthSuccess = { firebaseUser ->
@@ -495,8 +497,33 @@ fun LoginScreen(
                     )
 
                     authError?.let {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(it, color = Color.Red, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            color = NDCRed.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, NDCRed.copy(alpha = 0.6f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("login_error_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ErrorOutline,
+                                    contentDescription = "Error",
+                                    tint = Color(0xFFFCA5A5),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = it,
+                                    color = Color(0xFFFECACA),
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 17.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -582,6 +609,11 @@ fun LoginScreen(
                             },
                             onAuthError = { errorMsg ->
                                 authViewModel.setAuthError(errorMsg)
+                            },
+                            onBeforeSignIn = {
+                                autoSignInJob?.cancel()
+                                autoSignInJob = null
+                                authViewModel.setAuthError(null)
                             },
                             modifier = Modifier.fillMaxWidth(),
                             contentColor = Color.White
