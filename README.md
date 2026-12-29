@@ -19,3 +19,9 @@ View your app in AI Studio: https://ai.studio/apps/47fdac4f-27a4-4d22-82ae-31cb5
 4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
 5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
 6. Run the app on an emulator or physical device
+
+## Build APK and AAB with GitHub Actions
+
+The **Build Android APK & AAB** workflow builds debug APK and AAB artifacts on pushes to `main` or `master`, or when run manually. It requires the Firebase Android configuration for application ID `com.aistudio.quizapp.abcdef`. Add the contents of the Firebase Console's `google-services.json` file as the `GOOGLE_SERVICES_JSON` Actions repository secret; alternatively, provide `app/google-services.json` in the repository. The workflow validates that the config contains a matching Android client before building.
+
+When release signing secrets (`UPLOAD_KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD`) are configured, the workflow also builds signed release APK and AAB artifacts. All generated artifacts are available on the workflow run.
