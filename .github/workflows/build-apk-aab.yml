@@ -67,7 +67,10 @@ jobs:
         run: |
           if [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Restored debug.keystore from debug.keystore.base64:"
+            keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
           else
+            echo "::warning::debug.keystore.base64 is missing! Generating a temporary debug keystore — Google Sign-In will fail until this new SHA-1 is added to Firebase Console."
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -77,6 +80,7 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
           fi
 
       - name: Restore google-services.json
@@ -185,8 +189,10 @@ jobs:
         if: steps.signing.outputs.configured == 'true'
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
           printf '%s' "$UPLOAD_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$RUNNER_TEMP/my-upload-key.jks"
+          keytool -list -v -keystore "$RUNNER_TEMP/my-upload-key.jks" -storepass "$STORE_PASSWORD" -alias upload | grep -E 'SHA1:|SHA256:' || true
 
       - name: Restore google-services.json
         if: steps.signing.outputs.configured == 'true'

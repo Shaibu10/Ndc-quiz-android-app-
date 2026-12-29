@@ -502,13 +502,15 @@ fun LoginScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = it,
-                                    color = Color(0xFFFECACA),
-                                    fontSize = 12.5.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                androidx.compose.foundation.text.selection.SelectionContainer {
+                                    Text(
+                                        text = it,
+                                        color = Color(0xFFFECACA),
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 17.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }

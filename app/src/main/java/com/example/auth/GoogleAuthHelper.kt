@@ -3,7 +3,10 @@ package com.example.auth
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import java.security.MessageDigest
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +69,48 @@ private tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@Suppress("DEPRECATION")
+private fun getInstalledApkSha1(context: Context): String {
+    return try {
+        val pm = context.packageManager
+        val pkg = context.packageName
+        val certBytes: ByteArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+            val signingInfo = info.signingInfo
+            val sig = if (signingInfo?.hasMultipleSigners() == true) {
+                signingInfo.apkContentsSigners?.firstOrNull()
+            } else {
+                signingInfo?.signingCertificateHistory?.firstOrNull()
+            }
+            sig?.toByteArray()
+        } else {
+            val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+            info.signatures?.firstOrNull()?.toByteArray()
+        }
+        if (certBytes == null) {
+            "unavailable"
+        } else {
+            MessageDigest.getInstance("SHA-1")
+                .digest(certBytes)
+                .joinToString(":") { "%02X".format(it) }
+        }
+    } catch (e: Exception) {
+        "error (${e.javaClass.simpleName})"
+    }
+}
+
+private const val REGISTERED_DEBUG_SHA1 = "5F:5F:82:74:9A:A6:28:32:C9:0C:40:45:C3:10:34:57:B8:1F:35:AA"
+
+private fun buildSha1Hint(context: Context): String {
+    val appSha1 = getInstalledApkSha1(context)
+    val status = when {
+        appSha1.equals(REGISTERED_DEBUG_SHA1, ignoreCase = true) -> "matches registered debug key"
+        appSha1 == "unavailable" || appSha1.startsWith("error") -> "could not verify"
+        else -> "MISMATCH — add this SHA-1 in Firebase Console!"
+    }
+    return "Package: ${context.packageName}\nApp SHA-1: $appSha1 ($status)"
 }
 
 private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { continuation ->
@@ -230,23 +275,18 @@ fun onGoogleSignInClicked(
                 onAuthError("Unexpected credential type received (${cred.type}).")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: type=${e.type}, errorMessage=${e.errorMessage}, message=${e.message}", e)
             onStatusChange(null)
-            val msg = e.errorMessage?.toString()?.takeIf { it.isNotBlank() } ?: e.message.orEmpty()
-            val isPlainUserCancel = msg.isBlank() ||
-                msg.contains("cancelled by the user", ignoreCase = true) ||
-                msg.contains("canceled by the user", ignoreCase = true) ||
-                msg.contains("user canceled", ignoreCase = true) ||
-                msg.contains("user cancelled", ignoreCase = true)
-            if (!isPlainUserCancel) {
-                onAuthError("Google Sign-In was interrupted (verify this APK's SHA-1 fingerprint is registered in Firebase): $msg")
-            } else {
-                onAuthCancelled("Google Sign-In did not complete. If this happened right after selecting your email, confirm this APK's SHA-1 fingerprint is registered in Firebase Console.")
-            }
+            val msg = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+                ?: e.message?.takeIf { it.isNotBlank() }
+                ?: "No detail returned by Play Services"
+            val sha1Hint = buildSha1Hint(context)
+            onAuthCancelled("Google Sign-In did not complete.\nDetail: $msg\n$sha1Hint")
         } catch (e: NoCredentialException) {
             Log.w("Auth", "No Google credential available: ${e.message}", e)
             onStatusChange(null)
-            onAuthError("No Google account found on this device or app SHA-1 is not registered in Firebase. Add a Google account in Settings and confirm this build's SHA-1 fingerprint is added in Firebase Console.")
+            val sha1Hint = buildSha1Hint(context)
+            onAuthError("No Google credential available. Add a Google account on this device and verify this APK's SHA-1 is registered in Firebase.\n$sha1Hint")
         } catch (e: GetCredentialUnsupportedException) {
             Log.e("Auth", "Credential Manager unsupported on this device", e)
             onStatusChange(null)
