@@ -73,6 +73,15 @@ class MainActivity : ComponentActivity() {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
                 val isBusyTakingQuiz = currentRoute?.startsWith("quiz/") == true || currentRoute == "quiz/{quizId}"
+                val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                val textToolbar = androidx.compose.ui.platform.LocalTextToolbar.current
+
+                LaunchedEffect(currentRoute) {
+                    if (textToolbar.status == androidx.compose.ui.platform.TextToolbarStatus.Shown) {
+                        textToolbar.hide()
+                    }
+                    focusManager.clearFocus(force = true)
+                }
 
                 // Active alerts
                 val announcements by quizViewModel.announcements.collectAsState(initial = emptyList())

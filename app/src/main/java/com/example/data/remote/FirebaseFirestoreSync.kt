@@ -51,6 +51,8 @@ object FirebaseFirestoreSync {
         }
     }
 
+    fun hasAuthenticatedUser(): Boolean = !currentUid().isNullOrBlank()
+
     private val BOOTSTRAPPED_ADMIN_EMAILS = setOf(
         "shaibu5278@gmail.com",
         "shaibusulemana@gmail.com"

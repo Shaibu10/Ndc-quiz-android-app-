@@ -125,6 +125,10 @@ class SupabaseOfflineFirstQuizRepository(
     }
 
     private fun launchCloudWrite(label: String, block: suspend () -> Unit) {
+        if (!FirebaseFirestoreSync.hasAuthenticatedUser()) {
+            Log.i("QuizRepository", "Skipping cloud sync ($label): no authenticated Firebase session.")
+            return
+        }
         repoScope.launch {
             try {
                 block()
@@ -542,14 +546,21 @@ class SupabaseOfflineFirstQuizRepository(
         )
         quizAppDao.insertLeaderboardEntry(leaderboardEntry)
 
-        // Await Firestore writes so users are immediately informed if cloud upload fails
-        try {
-            FirebaseFirestoreSync.pushQuizAttempt(attempt)
-            FirebaseFirestoreSync.pushLeaderboardEntry(leaderboardEntry)
-            _syncErrorFlow.value = null
-        } catch (e: Exception) {
-            Log.e("QuizRepository", "Failed syncing quiz submission to Firestore: ${e.message}", e)
-            _syncErrorFlow.value = "Your quiz result was saved locally, but failed to upload to the leaderboard. Please reconnect and sync."
+        // Await Firestore writes only when signed into Firebase Auth
+        if (!FirebaseFirestoreSync.hasAuthenticatedUser()) {
+            Log.i("QuizRepository", "Quiz attempt saved locally; skipping cloud upload without Firebase Auth session.")
+            _syncErrorFlow.value = "Your quiz result was saved locally. Sign in with Google to upload scores to the cloud leaderboard."
+        } else {
+            try {
+                FirebaseFirestoreSync.pushQuizAttempt(attempt)
+                FirebaseFirestoreSync.pushLeaderboardEntry(leaderboardEntry)
+                _syncErrorFlow.value = null
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.e("QuizRepository", "Failed syncing quiz submission to Firestore: ${e.message}", e)
+                _syncErrorFlow.value = "Your quiz result was saved locally, but failed to upload to the leaderboard. Please reconnect and sync."
+            }
         }
 
         return Result.success(attempt)
@@ -695,6 +706,11 @@ class SupabaseOfflineFirstQuizRepository(
             _currentUserState.value = updated
         }
         addAuditLog("ADMIN_PASSWORD_RESET", "Reset password for ${targetUser.fullName}")
+        if (!FirebaseFirestoreSync.hasAuthenticatedUser()) {
+            Log.i("QuizRepository", "Admin password reset saved locally; skipping cloud sync without Firebase Auth session.")
+            _syncErrorFlow.value = "Password updated locally. Sign in with Google to sync changes to the cloud."
+            return Result.success(Unit)
+        }
         return try {
             FirebaseFirestoreSync.pushUser(updated)
             _syncErrorFlow.value = null
@@ -747,6 +763,11 @@ class SupabaseOfflineFirstQuizRepository(
     }
 
     override suspend fun syncWithRemoteDatabase(): Result<Unit> {
+        if (!FirebaseFirestoreSync.hasAuthenticatedUser()) {
+            val msg = "Sign in with Google to sync with the cloud database."
+            _syncErrorFlow.value = msg
+            return Result.failure(Exception(msg))
+        }
         val role = _currentUserState.value?.role
         val isAdmin = role == "Admin" || role == "Super Admin"
         val res = FirebaseFirestoreSync.performanceCompleteSync(quizAppDao, isAdmin = isAdmin)
