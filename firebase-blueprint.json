@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered quiz participant or administrator profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Document ID matching Firebase Auth UID." },
+        "fullName": { "type": "string", "description": "Display full name." },
+        "phoneNumber": { "type": "string", "description": "Phone number (PII)." },
+        "email": { "type": "string", "description": "Email address (PII)." },
+        "region": { "type": "string", "description": "Ghana region." },
+        "constituency": { "type": "string", "description": "Ghana constituency." },
+        "role": { "type": "string", "enum": ["User", "Admin", "Super Admin"] },
+        "status": { "type": "string", "enum": ["Active", "Suspended"] },
+        "profilePhoto": { "type": "string", "description": "Avatar URL or empty string." },
+        "passwordHash": { "type": "string", "description": "Salted PBKDF2 hash or empty for Google Sign-In." },
+        "languagePreference": { "type": "string", "description": "Preferred UI language." },
+        "createdAt": { "type": "integer", "description": "Epoch milliseconds." },
+        "updatedAt": { "type": "integer", "description": "Epoch milliseconds." }
+      },
+      "required": ["id", "fullName", "phoneNumber", "email", "region", "constituency", "role", "status", "profilePhoto", "passwordHash", "languagePreference", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Quiz category metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "categoryImage": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["id", "categoryName", "categoryImage", "description"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Quiz module configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "sponsorName": { "type": "string" },
+        "sponsorLogo": { "type": "string" },
+        "accessCode": { "type": "string" },
+        "timeLimitMinutes": { "type": "integer" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "totalQuestions": { "type": "integer" },
+        "createdBy": { "type": "string" },
+        "sponsorId": { "type": "string" },
+        "maxAttempts": { "type": "integer" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "categoryId", "title", "description", "imageUrl", "sponsorName", "sponsorLogo", "accessCode", "timeLimitMinutes", "startDate", "endDate", "totalQuestions", "createdBy", "sponsorId", "maxAttempts", "active"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Multiple-choice question belonging to a quiz.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "quizId": { "type": "string" },
+        "questionText": { "type": "string" },
+        "optionA": { "type": "string" },
+        "optionB": { "type": "string" },
+        "optionC": { "type": "string" },
+        "optionD": { "type": "string" },
+        "correctAnswer": { "type": "string", "enum": ["A", "B", "C", "D"] },
+        "explanation": { "type": "string" },
+        "imageUrl": { "type": "string" }
+      },
+      "required": ["id", "quizId", "questionText", "optionA", "optionB", "optionC", "optionD", "correctAnswer", "explanation", "imageUrl"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Submitted quiz attempt record owned by a participant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "quizId": { "type": "string" },
+        "score": { "type": "integer" },
+        "completionTimeSeconds": { "type": "integer" },
+        "startedAt": { "type": "integer" },
+        "submittedAt": { "type": "integer" }
+      },
+      "required": ["id", "userId", "quizId", "score", "completionTimeSeconds", "startedAt", "submittedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public competition leaderboard entry (no PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userFullName": { "type": "string" },
+        "quizId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "score": { "type": "integer" },
+        "completionTimeSeconds": { "type": "integer" },
+        "ranking": { "type": "integer" },
+        "timePeriod": { "type": "string" },
+        "region": { "type": "string" },
+        "constituency": { "type": "string" }
+      },
+      "required": ["id", "userId", "userFullName", "score", "completionTimeSeconds", "ranking", "timePeriod", "region", "constituency"]
+    },
+    "Sponsor": {
+      "title": "Sponsor",
+      "description": "Competition sponsor details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["id", "name", "logoUrl", "description"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Broadcast announcement banner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "linkUrl": { "type": "string" },
+        "linkLabel": { "type": "string" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "title", "content", "active"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "System and admin audit trail entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "adminId": { "type": "string" },
+        "adminName": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "timestamp": { "type": "integer" }
+      },
+      "required": ["id", "adminId", "adminName", "action", "target", "timestamp"]
+    },
+    "Diagnostic": {
+      "title": "Diagnostic",
+      "description": "Admin Firestore health check document.",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string" },
+        "timestamp": { "type": "integer" },
+        "device": { "type": "string" }
+      },
+      "required": ["status", "timestamp", "device"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profiles isolated to owner and admins."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Shared quiz categories."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/Quiz" },
+      "description": "Shared quiz modules."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Quiz questions."
+    },
+    "/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Per-user quiz attempt records."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public competition leaderboard entries."
+    },
+    "/sponsors/{sponsorId}": {
+      "schema": { "$ref": "#/entities/Sponsor" },
+      "description": "Competition sponsors."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Broadcast announcements."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit log records readable by admins."
+    },
+    "/diagnostics/{diagId}": {
+      "schema": { "$ref": "#/entities/Diagnostic" },
+      "description": "Admin connectivity diagnostics."
+    }
+  }
+}

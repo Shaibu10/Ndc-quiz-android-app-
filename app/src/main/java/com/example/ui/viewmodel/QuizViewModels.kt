@@ -4,12 +4,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.*
 import com.example.data.preferences.UserPreferences
+import com.example.data.remote.FirebaseFirestoreSync
 import com.example.data.repository.QuizRepository
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.util.UUID
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class AuthViewModel(
     private val repository: QuizRepository,
@@ -46,21 +58,67 @@ class AuthViewModel(
 
     init {
         viewModelScope.launch {
-            repository.syncWithRemoteDatabase()
-            
-            // Remember Me
-            val userId = userPreferences.userIdFlow.firstOrNull()
-            if (userId != null && repository.currentUserState.value == null) {
-                repository.loginWithUserId(userId)
+            val firebaseUser = try {
+                Firebase.auth.currentUser
+            } catch (_: Exception) {
+                null
             }
-            _isCheckingAuth.value = false
-
-            // Continue to collect in case of updates
-            userPreferences.userIdFlow.collect { userId ->
-                if (userId != null && repository.currentUserState.value == null) {
-                    repository.loginWithUserId(userId)
+            if (firebaseUser != null) {
+                val res = repository.signInWithGoogle(
+                    firebaseUid = firebaseUser.uid,
+                    email = firebaseUser.email ?: "",
+                    fullName = firebaseUser.displayName ?: "",
+                    photoUrl = firebaseUser.photoUrl?.toString() ?: "",
+                    isEmailVerified = firebaseUser.isEmailVerified
+                )
+                if (res.isFailure) {
+                    _authError.value = res.exceptionOrNull()?.message
+                    withContext(NonCancellable) {
+                        FirebaseFirestoreSync.stopRealtimeSync()
+                        try { Firebase.auth.signOut() } catch (_: Exception) {}
+                    }
+                    userPreferences.clearUserId()
+                }
+            } else {
+                // Remember Me check once at startup (avoid re-login race on logout)
+                val savedUserId = userPreferences.userIdFlow.firstOrNull()
+                if (savedUserId != null && repository.currentUserState.value == null) {
+                    val res = repository.loginWithUserId(savedUserId)
+                    if (res.isFailure) {
+                        userPreferences.clearUserId()
+                    }
                 }
             }
+            _isCheckingAuth.value = false
+        }
+    }
+
+    fun setAuthError(message: String?) {
+        _authError.value = message
+    }
+
+    fun onGoogleAuthenticated(firebaseUser: FirebaseUser, onMainSuccess: (UserEntity) -> Unit) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _authError.value = null
+            val result = repository.signInWithGoogle(
+                firebaseUid = firebaseUser.uid,
+                email = firebaseUser.email ?: "",
+                fullName = firebaseUser.displayName ?: "",
+                photoUrl = firebaseUser.photoUrl?.toString() ?: "",
+                isEmailVerified = firebaseUser.isEmailVerified
+            )
+            result.fold(
+                onSuccess = { user ->
+                    userPreferences.saveUserId(user.id)
+                    _isLoading.value = false
+                    onMainSuccess(user)
+                },
+                onFailure = { error ->
+                    _isLoading.value = false
+                    _authError.value = error.message ?: "Google Sign-In failed."
+                }
+            )
         }
     }
 
@@ -145,7 +203,15 @@ class AuthViewModel(
 
     fun logout(onSuccess: () -> Unit) {
         viewModelScope.launch {
-            repository.logout()
+            withContext(NonCancellable) {
+                FirebaseFirestoreSync.stopRealtimeSync()
+                userPreferences.clearUserId()
+                repository.logout()
+                try {
+                    Firebase.auth.signOut()
+                } catch (_: Exception) {
+                }
+            }
             onSuccess()
         }
     }
@@ -162,6 +228,55 @@ class AuthViewModel(
         viewModelScope.launch {
             val res = repository.changePassword(oldPass, newPass)
             onDone(res)
+        }
+    }
+
+    fun sendPasswordResetEmail(email: String, onResult: (Result<String>) -> Unit) {
+        val trimmedEmail = email.trim()
+        if (trimmedEmail.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
+            onResult(Result.failure(Exception("Please enter a valid email address.")))
+            return
+        }
+        viewModelScope.launch {
+            try {
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    Firebase.auth.sendPasswordResetEmail(trimmedEmail)
+                        .addOnCompleteListener { task ->
+                            if (task.isSuccessful) {
+                                continuation.resume(Unit)
+                            } else {
+                                continuation.resumeWithException(
+                                    task.exception ?: RuntimeException("Unable to send password reset email.")
+                                )
+                            }
+                        }
+                }
+                onResult(
+                    Result.success(
+                        "If an email/password account exists for $trimmedEmail, a reset link has been sent. Please check your inbox and spam folder."
+                    )
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: FirebaseAuthInvalidCredentialsException) {
+                onResult(Result.failure(Exception("Please enter a valid email address.")))
+            } catch (e: FirebaseAuthException) {
+                val message = when (e.errorCode) {
+                    "ERROR_OPERATION_NOT_ALLOWED" ->
+                        "Email/password reset is not enabled for this project yet. Use Sign in with Google, or ask a Super Admin to set a temporary password."
+                    "ERROR_TOO_MANY_REQUESTS" ->
+                        "Too many reset attempts. Please wait a few minutes and try again."
+                    else ->
+                        e.localizedMessage ?: "Unable to send password reset email."
+                }
+                onResult(Result.failure(Exception(message)))
+            } catch (e: Exception) {
+                onResult(
+                    Result.failure(
+                        Exception(e.localizedMessage ?: "Unable to send reset email. Check your internet connection.")
+                    )
+                )
+            }
         }
     }
 
@@ -222,6 +337,15 @@ class QuizViewModel(
     private val _quizResult = MutableStateFlow<QuizAttemptEntity?>(null)
     val quizResult = _quizResult.asStateFlow()
 
+    private val _autoSubmitReason = MutableStateFlow<String?>(null)
+    val autoSubmitReason = _autoSubmitReason.asStateFlow()
+
+    val syncError = repository.syncErrorFlow
+
+    fun clearSyncError() {
+        repository.clearSyncError()
+    }
+
     private var timerJob: Job? = null
     private var quizStartTimeEpoch = 0L
 
@@ -249,10 +373,15 @@ class QuizViewModel(
         viewModelScope.launch {
             _isFirebaseOpLoading.value = true
             _firebaseSyncState.value = "Synchronizing data with remote database..."
-            repository.syncWithRemoteDatabase()
-            _firebaseSyncState.value = "Sync complete."
+            val res = repository.syncWithRemoteDatabase()
+            val msg = if (res.isSuccess) {
+                "Sync complete."
+            } else {
+                "Sync failed: ${res.exceptionOrNull()?.message ?: "Check internet connection."}"
+            }
+            _firebaseSyncState.value = msg
             _isFirebaseOpLoading.value = false
-            onComplete("Sync complete.")
+            onComplete(msg)
         }
     }
 
@@ -329,6 +458,7 @@ class QuizViewModel(
             _selectedAnswers.value = emptyMap()
             _isQuizCompleted.value = false
             _quizResult.value = null
+            _autoSubmitReason.value = null
             _cheatAttemptCount.value = 0
             _currentQuestionIndex.value = 0
             quizStartTimeEpoch = 0L
@@ -352,7 +482,11 @@ class QuizViewModel(
                 _timeLeftSeconds.value -= 1
             }
             if (_timeLeftSeconds.value <= 0 && !_isQuizCompleted.value) {
-                submitQuiz(autoSubmit = true, userId = repository.currentUserState.value?.id ?: "")
+                submitQuiz(
+                    autoSubmit = true,
+                    userId = repository.currentUserState.value?.id ?: "",
+                    reason = "Quiz submitted automatically because the time limit expired."
+                )
             }
         }
     }
@@ -379,19 +513,23 @@ class QuizViewModel(
         }
     }
 
-    // Anti-cheating: detect app switching (onPause)
+    // Anti-cheating: detect real app switching (onStop when not changing configuration)
     fun detectAppSwitching() {
-        // Do not log or count cheat attempts if quiz is already completed or inactive
         if (_isQuizCompleted.value || _activeQuiz.value == null) return
 
         _cheatAttemptCount.value += 1
+        val count = _cheatAttemptCount.value
         viewModelScope.launch {
-            repository.addAuditLog("CHEAT_ATTEMPT", "App switching detected during active Quiz. Warn: ${_cheatAttemptCount.value}")
+            repository.addAuditLog("CHEAT_ATTEMPT", "App switching detected during active Quiz. Warn: $count")
         }
-        if (_cheatAttemptCount.value >= 3) {
+        if (count >= 3) {
             val user = repository.currentUserState.value
             if (user != null) {
-                submitQuiz(true, user.id)
+                submitQuiz(
+                    autoSubmit = true,
+                    userId = user.id,
+                    reason = "Quiz submitted automatically because you left the quiz screen 3 times."
+                )
             }
         }
     }
@@ -409,9 +547,17 @@ class QuizViewModel(
         // Simulates saving draft state offline
     }
 
-    fun submitQuiz(autoSubmit: Boolean, userId: String, onError: (String) -> Unit = {}) {
+    fun submitQuiz(
+        autoSubmit: Boolean,
+        userId: String,
+        reason: String? = null,
+        onError: (String) -> Unit = {}
+    ) {
         timerJob?.cancel()
         if (_isQuizCompleted.value) return
+        if (autoSubmit && !reason.isNullOrBlank()) {
+            _autoSubmitReason.value = reason
+        }
         _isQuizCompleted.value = true
 
         viewModelScope.launch {
@@ -426,10 +572,10 @@ class QuizViewModel(
             }
 
             val totalTimeSeconds = (_activeQuiz.value?.timeLimitMinutes ?: 0) * 60
-            val timeUsedSeconds = totalTimeSeconds - _timeLeftSeconds.value
+            val timeUsedSeconds = (totalTimeSeconds - _timeLeftSeconds.value).coerceAtLeast(0)
 
             // Anti-cheating check
-            if (!verifySystemTimeAccuracy(timeUsedSeconds.toInt())) {
+            if (!verifySystemTimeAccuracy(timeUsedSeconds)) {
                 repository.addAuditLog("SECURITY_ALERT", "Timer manipulation detected on user: $userId.")
             }
 
@@ -467,7 +613,8 @@ class QuizViewModel(
         timeLimit: Int,
         totalQuests: Int,
         sponsorId: String = "",
-        maxAttempts: Int = 1
+        maxAttempts: Int = 1,
+        onCreated: ((QuizEntity) -> Unit)? = null
     ) {
         viewModelScope.launch {
             val quiz = QuizEntity(
@@ -488,6 +635,7 @@ class QuizViewModel(
                 maxAttempts = maxAttempts
             )
             repository.createQuiz(quiz)
+            onCreated?.invoke(quiz)
         }
     }
 
@@ -505,8 +653,11 @@ class QuizViewModel(
 
     fun parseAndPreviewCSV(csvContent: String) {
         _csvImportError.value = null
+        // Always clear any previous preview so errors never leave stale valid rows ready to commit
+        _csvPreviewQuestions.value = emptyList()
         try {
-            val lines = csvContent.lines().filter { it.isNotBlank() }
+            val sanitized = csvContent.removePrefix("\uFEFF")
+            val lines = sanitized.lines().filter { it.isNotBlank() }
             if (lines.size <= 1) {
                 _csvImportError.value = "CSV must contain header row and at least one question."
                 return
@@ -514,7 +665,7 @@ class QuizViewModel(
 
             val parsedQuestions = mutableListOf<QuestionEntity>()
             // Expecting: Question,OptionA,OptionB,OptionC,OptionD,Answer,Explanation
-            val header = lines[0].split(",")
+            val header = parseCSVLine(lines[0])
             if (header.size < 6) {
                 _csvImportError.value = "Invalid CSV format. Missing columns. Expected format: Question,OptionA,OptionB,OptionC,OptionD,Answer,Explanation"
                 return
@@ -522,10 +673,9 @@ class QuizViewModel(
 
             for (i in 1 until lines.size) {
                 val line = lines[i]
-                // Parse CSV matching option strings containing potential commas inside quotes helper
                 val cols = parseCSVLine(line)
                 if (cols.size < 6) {
-                    _csvImportError.value = "Row $i does not have enough columns (minimum 6)."
+                    _csvImportError.value = "Row ${i + 1} does not have enough columns (minimum 6). Found: ${cols.size}."
                     return
                 }
 
@@ -535,10 +685,15 @@ class QuizViewModel(
                 val optC = cols[3]
                 val optD = cols[4]
                 val answer = cols[5].uppercase().trim()
-                val explanation = if (cols.size > 6) cols[6] else "No explanation available."
+                val explanation = if (cols.size > 6 && cols[6].isNotBlank()) cols[6] else "No explanation available."
+
+                if (questText.isBlank() || optA.isBlank() || optB.isBlank() || optC.isBlank() || optD.isBlank()) {
+                    _csvImportError.value = "Row ${i + 1} has blank fields (Question or Options cannot be blank)."
+                    return
+                }
 
                 if (answer !in listOf("A", "B", "C", "D")) {
-                    _csvImportError.value = "Row $i has invalid answer: '$answer'. Must be A, B, C, or D."
+                    _csvImportError.value = "Row ${i + 1} has invalid answer: '$answer'. Must be A, B, C, or D."
                     return
                 }
 
@@ -559,6 +714,7 @@ class QuizViewModel(
 
             _csvPreviewQuestions.value = parsedQuestions
         } catch (e: Exception) {
+            _csvPreviewQuestions.value = emptyList()
             _csvImportError.value = "Parsing error: ${e.message}"
         }
     }
@@ -652,18 +808,24 @@ class QuizViewModel(
 
     private fun parseCSVLine(line: String): List<String> {
         val result = mutableListOf<String>()
-        var cur = StringBuilder()
+        val cur = StringBuilder()
         var inQuotes = false
-        for (i in 0 until line.length) {
+        var i = 0
+        while (i < line.length) {
             val ch = line[i]
-            if (ch == '\"') {
-                inQuotes = !inQuotes
-            } else if (ch == ',' && !inQuotes) {
-                result.add(cur.toString().trim())
-                cur = StringBuilder()
-            } else {
-                cur.append(ch)
+            when {
+                ch == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> {
+                    cur.append('"')
+                    i++
+                }
+                ch == '"' -> inQuotes = !inQuotes
+                ch == ',' && !inQuotes -> {
+                    result.add(cur.toString().trim())
+                    cur.setLength(0)
+                }
+                else -> cur.append(ch)
             }
+            i++
         }
         result.add(cur.toString().trim())
         return result
@@ -761,6 +923,13 @@ class QuizViewModel(
     fun updateUserRole(userId: String, role: String) {
         viewModelScope.launch {
             repository.updateUserRole(userId, role)
+        }
+    }
+
+    fun adminResetUserPassword(userId: String, newRawPassword: String, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val res = repository.adminResetUserPassword(userId, newRawPassword)
+            onDone(res)
         }
     }
 

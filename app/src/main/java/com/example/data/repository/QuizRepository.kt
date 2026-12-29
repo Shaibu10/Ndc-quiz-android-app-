@@ -2,8 +2,10 @@ package com.example.data.repository
 
 import com.example.data.local.*
 import com.example.data.remote.FirebaseFirestoreSync
+import com.example.data.security.PasswordHasher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import android.util.Log
 import kotlinx.coroutines.flow.Flow
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 interface QuizRepository {
@@ -20,9 +23,16 @@ interface QuizRepository {
     suspend fun getSessionUser(): UserEntity?
 
     // Auth
-    suspend fun loginWithEmail(email: String, passwordHash: String): Result<UserEntity>
-    suspend fun loginWithPhone(phone: String, passwordHash: String): Result<UserEntity>
+    suspend fun loginWithEmail(email: String, rawPassword: String): Result<UserEntity>
+    suspend fun loginWithPhone(phone: String, rawPassword: String): Result<UserEntity>
     suspend fun loginWithUserId(userId: String): Result<UserEntity>
+    suspend fun signInWithGoogle(
+        firebaseUid: String,
+        email: String,
+        fullName: String,
+        photoUrl: String,
+        isEmailVerified: Boolean
+    ): Result<UserEntity>
     suspend fun registerUser(
         fullName: String,
         email: String,
@@ -33,7 +43,7 @@ interface QuizRepository {
     ): Result<UserEntity>
     suspend fun logout()
     suspend fun updateProfile(fullName: String, email: String, region: String, constituency: String, languagePreference: String, profilePhoto: String): Result<UserEntity>
-    suspend fun changePassword(oldPasswordHash: String, newPasswordHash: String): Result<Unit>
+    suspend fun changePassword(oldRawPassword: String, newRawPassword: String): Result<Unit>
 
     // Categories
     val categoriesFlow: Flow<List<CategoryEntity>>
@@ -81,13 +91,16 @@ interface QuizRepository {
     suspend fun toggleAnnouncementActive(id: String): Result<Unit>
 
     // Sync
-    suspend fun syncWithRemoteDatabase()
+    val syncErrorFlow: StateFlow<String?>
+    fun clearSyncError()
+    suspend fun syncWithRemoteDatabase(): Result<Unit>
 
     // Analytics / Admin
     val allUsersFlow: Flow<List<UserEntity>>
     val auditLogsFlow: Flow<List<AuditLogEntity>>
     suspend fun updateUserStatus(userId: String, status: String): Result<Unit>
     suspend fun updateUserRole(userId: String, role: String): Result<Unit>
+    suspend fun adminResetUserPassword(userId: String, newRawPassword: String): Result<Unit>
     suspend fun deleteUser(userId: String): Result<Unit>
     suspend fun addAuditLog(action: String, target: String)
     suspend fun clearAllAuditLogs(): Result<Unit>
@@ -99,48 +112,155 @@ class SupabaseOfflineFirstQuizRepository(
     private val quizAppDao: QuizAppDao
 ) : QuizRepository {
 
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val _currentUserState = MutableStateFlow<UserEntity?>(null)
     override val currentUserState: StateFlow<UserEntity?> = _currentUserState.asStateFlow()
 
-    override suspend fun getSessionUser(): UserEntity? = _currentUserState.value
+    private val _syncErrorFlow = MutableStateFlow<String?>(null)
+    override val syncErrorFlow: StateFlow<String?> = _syncErrorFlow.asStateFlow()
 
-    override suspend fun loginWithEmail(email: String, passwordHash: String): Result<UserEntity> {
-        val user = quizAppDao.getUserByEmailAndPassword(email, passwordHash)
-        return if (user != null) {
-            if (user.status == "Suspended") {
-                Result.failure(Exception("This account is suspended. Contact Admin."))
-            } else {
-                _currentUserState.value = user
-                addAuditLog("USER_LOGIN", "Email Login: ${user.fullName}")
-                Result.success(user)
+    override fun clearSyncError() {
+        _syncErrorFlow.value = null
+    }
+
+    private fun launchCloudWrite(label: String, block: suspend () -> Unit) {
+        repoScope.launch {
+            try {
+                block()
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.e("QuizRepository", "Cloud sync failed ($label): ${e.message}", e)
+                _syncErrorFlow.value = "Could not sync $label to the cloud. Changes are saved locally; check your internet connection."
             }
-        } else {
-            Result.failure(Exception("Invalid email or password."))
         }
     }
 
-    override suspend fun loginWithPhone(phone: String, passwordHash: String): Result<UserEntity> {
-        val user = quizAppDao.getUserByPhoneAndPassword(phone, passwordHash)
-        return if (user != null) {
-            if (user.status == "Suspended") {
-                Result.failure(Exception("This account is suspended. Contact Admin."))
-            } else {
-                _currentUserState.value = user
-                addAuditLog("USER_LOGIN", "Phone Login: ${user.fullName}")
-                Result.success(user)
-            }
+    override suspend fun getSessionUser(): UserEntity? = _currentUserState.value
+
+    private suspend fun verifyAndUpgradePassword(user: UserEntity, rawPassword: String): UserEntity? {
+        if (!PasswordHasher.verify(rawPassword, user.passwordHash)) return null
+        return if (!PasswordHasher.isHashed(user.passwordHash)) {
+            val upgraded = user.copy(
+                passwordHash = PasswordHasher.hash(rawPassword),
+                updatedAt = System.currentTimeMillis()
+            )
+            quizAppDao.insertUser(upgraded)
+            launchCloudWrite("security upgrade") { FirebaseFirestoreSync.pushUser(upgraded) }
+            upgraded
         } else {
-            Result.failure(Exception("Invalid phone number or password."))
+            user
+        }
+    }
+
+    override suspend fun loginWithEmail(email: String, rawPassword: String): Result<UserEntity> {
+        val candidate = quizAppDao.getUserByEmail(email)
+            ?: return Result.failure(Exception("Invalid email or password."))
+        val verifiedUser = verifyAndUpgradePassword(candidate, rawPassword)
+            ?: return Result.failure(Exception("Invalid email or password."))
+        return if (verifiedUser.status == "Suspended") {
+            Result.failure(Exception("This account is suspended. Contact Admin."))
+        } else {
+            _currentUserState.value = verifiedUser
+            addAuditLog("USER_LOGIN", "Email Login: ${verifiedUser.fullName}")
+            Result.success(verifiedUser)
+        }
+    }
+
+    override suspend fun loginWithPhone(phone: String, rawPassword: String): Result<UserEntity> {
+        val candidate = quizAppDao.getUserByPhone(phone)
+            ?: return Result.failure(Exception("Invalid phone number or password."))
+        val verifiedUser = verifyAndUpgradePassword(candidate, rawPassword)
+            ?: return Result.failure(Exception("Invalid phone number or password."))
+        return if (verifiedUser.status == "Suspended") {
+            Result.failure(Exception("This account is suspended. Contact Admin."))
+        } else {
+            _currentUserState.value = verifiedUser
+            addAuditLog("USER_LOGIN", "Phone Login: ${verifiedUser.fullName}")
+            Result.success(verifiedUser)
         }
     }
 
     override suspend fun loginWithUserId(userId: String): Result<UserEntity> {
         val user = quizAppDao.getUserById(userId)
-        return if (user != null) {
+            ?: return Result.failure(Exception("User not found."))
+        if (user.status == "Suspended") {
+            return Result.failure(Exception("This account is suspended. Contact Admin."))
+        }
+        _currentUserState.value = user
+        val isAdmin = user.role == "Admin" || user.role == "Super Admin"
+        FirebaseFirestoreSync.startRealtimeSync(quizAppDao, isAdmin = isAdmin)
+        return Result.success(user)
+    }
+
+    override suspend fun signInWithGoogle(
+        firebaseUid: String,
+        email: String,
+        fullName: String,
+        photoUrl: String,
+        isEmailVerified: Boolean
+    ): Result<UserEntity> {
+        if (firebaseUid.isBlank()) {
+            return Result.failure(Exception("Missing Firebase user identifier."))
+        }
+        return try {
+            val remoteUser = FirebaseFirestoreSync.fetchUserById(firebaseUid)
+            val localUser = quizAppDao.getUserById(firebaseUid)
+            val existing = remoteUser ?: localUser
+
+            val user = if (existing != null) {
+                if (existing.status == "Suspended") {
+                    return Result.failure(Exception("This account is suspended. Contact Admin."))
+                }
+                val mergedPhoto = if (existing.profilePhoto.isBlank()) photoUrl else existing.profilePhoto
+                if (mergedPhoto != existing.profilePhoto) {
+                    val updated = existing.copy(profilePhoto = mergedPhoto, updatedAt = System.currentTimeMillis())
+                    quizAppDao.insertUser(updated)
+                    launchCloudWrite("profile photo") { FirebaseFirestoreSync.pushUser(updated) }
+                    updated
+                } else {
+                    quizAppDao.insertUser(existing)
+                    existing
+                }
+            } else {
+                val isVerifiedOwner = isEmailVerified && email.equals("shaibu5278@gmail.com", ignoreCase = true)
+                val created = UserEntity(
+                    id = firebaseUid,
+                    fullName = fullName.ifBlank { email.substringBefore("@").ifBlank { "Participant" } },
+                    phoneNumber = "",
+                    email = email,
+                    region = "",
+                    constituency = "",
+                    role = if (isVerifiedOwner) "Super Admin" else "User",
+                    status = "Active",
+                    profilePhoto = photoUrl,
+                    passwordHash = ""
+                )
+                quizAppDao.insertUser(created)
+                try {
+                    FirebaseFirestoreSync.pushUser(created)
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    Log.e("QuizRepository", "Failed pushing new Google user profile: ${e.message}", e)
+                    _syncErrorFlow.value = "Signed in, but could not save profile to the cloud yet."
+                }
+                created
+            }
+
             _currentUserState.value = user
+            val isAdmin = user.role == "Admin" || user.role == "Super Admin"
+            FirebaseFirestoreSync.startRealtimeSync(quizAppDao, isAdmin = isAdmin)
+            addAuditLog("USER_LOGIN", "Google Sign-In: ${user.fullName}")
+            launchCloudWrite("initial sync") {
+                FirebaseFirestoreSync.performanceCompleteSync(quizAppDao, isAdmin = isAdmin)
+            }
             Result.success(user)
-        } else {
-            Result.failure(Exception("User not found."))
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Failed to complete Google Sign-In."))
         }
     }
 
@@ -152,7 +272,6 @@ class SupabaseOfflineFirstQuizRepository(
         constituency: String,
         passwordHash: String
     ): Result<UserEntity> {
-        // Validate duplicates
         val existingEmail = quizAppDao.getUserByEmail(email)
         if (existingEmail != null) {
             return Result.failure(Exception("Email is already registered!"))
@@ -162,8 +281,13 @@ class SupabaseOfflineFirstQuizRepository(
             return Result.failure(Exception("Phone number is already registered!"))
         }
 
-        // Auto-assign Admin to Shaibu (user specified email in user metadata context is shaibu5278@gmail.com)
-        val role = if (email.equals("shaibu5278@gmail.com", ignoreCase = true) || email.equals("admin@ndc.com", ignoreCase = true)) "Super Admin" else "User"
+        // Security: self-registrations always receive the standard User role.
+        // Admin / Super Admin roles must be granted by an existing Super Admin or server-side.
+        val hashed = if (PasswordHasher.isHashed(passwordHash)) {
+            passwordHash
+        } else {
+            PasswordHasher.hash(passwordHash)
+        }
 
         val newUser = UserEntity(
             id = UUID.randomUUID().toString(),
@@ -172,24 +296,16 @@ class SupabaseOfflineFirstQuizRepository(
             email = email,
             region = region,
             constituency = constituency,
-            role = role,
+            role = "User",
             status = "Active",
             profilePhoto = "",
-            passwordHash = passwordHash
+            passwordHash = hashed
         )
 
         quizAppDao.insertUser(newUser)
         _currentUserState.value = newUser
-        addAuditLog("USER_REGISTER", "Registered User: $fullName ($role)")
-        
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushUser(newUser)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed syncing registration to Firebase: ${e.message}")
-            }
-        }
-        
+        addAuditLog("USER_REGISTER", "Registered User: $fullName (User)")
+        launchCloudWrite("user registration") { FirebaseFirestoreSync.pushUser(newUser) }
         return Result.success(newUser)
     }
 
@@ -198,6 +314,7 @@ class SupabaseOfflineFirstQuizRepository(
         if (user != null) {
             addAuditLog("USER_LOGOUT", "Logout: ${user.fullName}")
         }
+        FirebaseFirestoreSync.stopRealtimeSync()
         _currentUserState.value = null
     }
 
@@ -221,28 +338,27 @@ class SupabaseOfflineFirstQuizRepository(
         )
         quizAppDao.insertUser(updatedUser)
         _currentUserState.value = updatedUser
-        addAuditLog("PROFILE_UPDATE", "Updated details for ${fullName}")
-        
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushUser(updatedUser)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed syncing profile update to Firebase: ${e.message}")
-            }
-        }
-        
+        addAuditLog("PROFILE_UPDATE", "Updated details for $fullName")
+        launchCloudWrite("profile update") { FirebaseFirestoreSync.pushUser(updatedUser) }
         return Result.success(updatedUser)
     }
 
-    override suspend fun changePassword(oldPasswordHash: String, newPasswordHash: String): Result<Unit> {
+    override suspend fun changePassword(oldRawPassword: String, newRawPassword: String): Result<Unit> {
         val currentUser = _currentUserState.value ?: return Result.failure(Exception("No active session."))
-        if (currentUser.passwordHash != oldPasswordHash) {
+        if (!PasswordHasher.verify(oldRawPassword, currentUser.passwordHash)) {
             return Result.failure(Exception("Incorrect current password."))
         }
-        val updatedUser = currentUser.copy(passwordHash = newPasswordHash, updatedAt = System.currentTimeMillis())
+        if (newRawPassword.length < 6) {
+            return Result.failure(Exception("New password must be at least 6 characters."))
+        }
+        val updatedUser = currentUser.copy(
+            passwordHash = PasswordHasher.hash(newRawPassword),
+            updatedAt = System.currentTimeMillis()
+        )
         quizAppDao.insertUser(updatedUser)
         _currentUserState.value = updatedUser
         addAuditLog("PASSWORD_CHANGE", "Changed password")
+        launchCloudWrite("password update") { FirebaseFirestoreSync.pushUser(updatedUser) }
         return Result.success(Unit)
     }
 
@@ -252,25 +368,15 @@ class SupabaseOfflineFirstQuizRepository(
     override suspend fun createCategory(category: CategoryEntity) {
         quizAppDao.insertCategory(category)
         addAuditLog("CATEGORY_CREATE", "Created: ${category.categoryName}")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushCategory(category)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed syncing Category to Firebase: ${e.message}")
-            }
-        }
+        launchCloudWrite("category") { FirebaseFirestoreSync.pushCategory(category) }
     }
 
     override suspend fun deleteCategory(categoryId: String) {
         quizAppDao.deleteCategoryById(categoryId)
         addAuditLog("CATEGORY_DELETE", "Deleted Category ID: $categoryId")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.deleteCategory(categoryId)
-                FirebaseFirestoreSync.deleteLeaderboardByCategory(categoryId)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed deleting Category from Firebase: ${e.message}")
-            }
+        launchCloudWrite("category deletion") {
+            FirebaseFirestoreSync.deleteCategory(categoryId)
+            FirebaseFirestoreSync.deleteLeaderboardByCategory(categoryId)
         }
     }
 
@@ -288,27 +394,17 @@ class SupabaseOfflineFirstQuizRepository(
     override suspend fun createQuiz(quiz: QuizEntity) {
         quizAppDao.insertQuiz(quiz)
         addAuditLog("QUIZ_CREATE", "Created Quiz: ${quiz.title}")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushQuiz(quiz)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed syncing Quiz to Firebase: ${e.message}")
-            }
-        }
+        launchCloudWrite("quiz") { FirebaseFirestoreSync.pushQuiz(quiz) }
     }
 
     override suspend fun deleteQuiz(quizId: String) {
         quizAppDao.deleteQuizById(quizId)
         quizAppDao.deleteQuestionsByQuizId(quizId)
         addAuditLog("QUIZ_DELETE", "Deleted Quiz ID: $quizId")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.deleteQuiz(quizId)
-                FirebaseFirestoreSync.deleteQuestionsByQuiz(quizId)
-                FirebaseFirestoreSync.deleteLeaderboardByQuiz(quizId)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed deleting Quiz from Firebase: ${e.message}")
-            }
+        launchCloudWrite("quiz deletion") {
+            FirebaseFirestoreSync.deleteQuiz(quizId)
+            FirebaseFirestoreSync.deleteQuestionsByQuiz(quizId)
+            FirebaseFirestoreSync.deleteLeaderboardByQuiz(quizId)
         }
     }
 
@@ -317,11 +413,7 @@ class SupabaseOfflineFirstQuizRepository(
         val updated = quiz.copy(active = !quiz.active)
         quizAppDao.insertQuiz(updated)
         addAuditLog("QUIZ_TOGGLE_ACTIVE", "Toggled active state of Quiz ID: $quizId to ${updated.active}")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushQuiz(updated)
-            } catch (e: Exception) {}
-        }
+        launchCloudWrite("quiz status") { FirebaseFirestoreSync.pushQuiz(updated) }
         return Result.success(Unit)
     }
 
@@ -336,31 +428,19 @@ class SupabaseOfflineFirstQuizRepository(
 
     override suspend fun insertQuestions(questions: List<QuestionEntity>) {
         quizAppDao.insertQuestions(questions)
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                questions.forEach { FirebaseFirestoreSync.pushQuestion(it) }
-            } catch (e: Exception) {}
+        launchCloudWrite("questions batch") {
+            questions.forEach { FirebaseFirestoreSync.pushQuestion(it) }
         }
     }
 
     override suspend fun insertQuestion(question: QuestionEntity) {
         quizAppDao.insertQuestion(question)
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushQuestion(question)
-            } catch (e: Exception) {}
-        }
+        launchCloudWrite("question") { FirebaseFirestoreSync.pushQuestion(question) }
     }
 
     override suspend fun deleteQuestion(id: String) {
         quizAppDao.deleteQuestionById(id)
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.deleteQuestion(id)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed deleting Question from Firebase: ${e.message}")
-            }
-        }
+        launchCloudWrite("question deletion") { FirebaseFirestoreSync.deleteQuestion(id) }
     }
 
     // Attempts and Leaderboard
@@ -374,10 +454,19 @@ class SupabaseOfflineFirstQuizRepository(
     }
 
     override fun getLeaderboard(quizId: String?, categoryId: String?, period: String): Flow<List<LeaderboardEntity>> {
-        return when {
+        val sourceFlow = when {
             quizId != null -> quizAppDao.getLeaderboardByQuizFlow(quizId)
             categoryId != null -> quizAppDao.getLeaderboardByCategoryFlow(categoryId)
             else -> quizAppDao.getGlobalLeaderboardFlow()
+        }
+        return sourceFlow.map { entries ->
+            val sorted = entries.sortedWith(
+                compareByDescending<LeaderboardEntity> { it.score }
+                    .thenBy { it.completionTimeSeconds }
+            )
+            sorted.mapIndexed { index, entry ->
+                entry.copy(ranking = index + 1)
+            }
         }
     }
 
@@ -390,20 +479,31 @@ class SupabaseOfflineFirstQuizRepository(
         val quiz = quizAppDao.getQuizById(quizId) ?: return Result.failure(Exception("Quiz not found"))
         val user = quizAppDao.getUserById(userId) ?: return Result.failure(Exception("User not found"))
 
+        // Enforce max attempts using synced attempts history
+        val previousAttempts = quizAppDao.getAttemptsByQuizAndUser(quizId, userId)
+        if (quiz.maxAttempts > 0 && previousAttempts.size >= quiz.maxAttempts) {
+            return Result.failure(Exception("Maximum attempt limit (${quiz.maxAttempts}) reached for this quiz."))
+        }
+
+        val safeTime = timeUsedSeconds.coerceAtLeast(0L)
+        val safeScore = score.coerceAtLeast(0)
         val attempt = QuizAttemptEntity(
             id = UUID.randomUUID().toString(),
             userId = userId,
             quizId = quizId,
-            score = score,
-            completionTimeSeconds = timeUsedSeconds,
-            startedAt = System.currentTimeMillis() - (timeUsedSeconds * 1000),
+            score = safeScore,
+            completionTimeSeconds = safeTime,
+            startedAt = System.currentTimeMillis() - (safeTime * 1000),
             submittedAt = System.currentTimeMillis()
         )
         quizAppDao.insertAttempt(attempt)
 
-        // Add user score to leaderboard automatically
-        val existingLeaderboard = quizAppDao.getGlobalLeaderboardFlow().first()
-        val userRank = existingLeaderboard.size + 1
+        // Compute true rank sorted by highest score, then fastest time
+        val quizBoard = quizAppDao.getLeaderboardByQuizFlow(quizId).first()
+        val betterCount = quizBoard.count {
+            it.score > safeScore || (it.score == safeScore && it.completionTimeSeconds < safeTime)
+        }
+        val trueRank = betterCount + 1
 
         val leaderboardEntry = LeaderboardEntity(
             id = UUID.randomUUID().toString(),
@@ -411,21 +511,23 @@ class SupabaseOfflineFirstQuizRepository(
             userFullName = user.fullName,
             quizId = quizId,
             categoryId = quiz.categoryId,
-            score = score,
-            completionTimeSeconds = timeUsedSeconds,
-            ranking = userRank,
+            score = safeScore,
+            completionTimeSeconds = safeTime,
+            ranking = trueRank,
             timePeriod = "Global",
             region = user.region,
             constituency = user.constituency
         )
         quizAppDao.insertLeaderboardEntry(leaderboardEntry)
 
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushLeaderboardEntry(leaderboardEntry)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed syncing leaderboard score to Firebase Firestore: ${e.message}")
-            }
+        // Await Firestore writes so users are immediately informed if cloud upload fails
+        try {
+            FirebaseFirestoreSync.pushQuizAttempt(attempt)
+            FirebaseFirestoreSync.pushLeaderboardEntry(leaderboardEntry)
+            _syncErrorFlow.value = null
+        } catch (e: Exception) {
+            Log.e("QuizRepository", "Failed syncing quiz submission to Firestore: ${e.message}", e)
+            _syncErrorFlow.value = "Your quiz result was saved locally, but failed to upload to the leaderboard. Please reconnect and sync."
         }
 
         return Result.success(attempt)
@@ -439,27 +541,15 @@ class SupabaseOfflineFirstQuizRepository(
         when {
             quizId != null -> {
                 quizAppDao.deleteLeaderboardByQuiz(quizId)
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        FirebaseFirestoreSync.deleteLeaderboardByQuiz(quizId)
-                    } catch (e: Exception) {}
-                }
+                launchCloudWrite("leaderboard cleanup") { FirebaseFirestoreSync.deleteLeaderboardByQuiz(quizId) }
             }
             categoryId != null -> {
                 quizAppDao.deleteLeaderboardByCategory(categoryId)
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        FirebaseFirestoreSync.deleteLeaderboardByCategory(categoryId)
-                    } catch (e: Exception) {}
-                }
+                launchCloudWrite("leaderboard cleanup") { FirebaseFirestoreSync.deleteLeaderboardByCategory(categoryId) }
             }
             else -> {
                 quizAppDao.clearAllLeaderboard()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        FirebaseFirestoreSync.clearAllLeaderboard()
-                    } catch (e: Exception) {}
-                }
+                launchCloudWrite("leaderboard reset") { FirebaseFirestoreSync.clearAllLeaderboard() }
             }
         }
         addAuditLog("LEADERBOARD_CLEAR", "Cleared matches for Quiz: $quizId, Cat: $categoryId")
@@ -469,13 +559,7 @@ class SupabaseOfflineFirstQuizRepository(
     override suspend fun deleteLeaderboardEntry(id: String): Result<Unit> {
         quizAppDao.deleteLeaderboardById(id)
         addAuditLog("LEADERBOARD_ENTRY_DEL", "Deleted specific leaderboard record ID: $id")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.deleteLeaderboardEntry(id)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed deleting leaderboard entry from Firebase: ${e.message}")
-            }
-        }
+        launchCloudWrite("leaderboard entry deletion") { FirebaseFirestoreSync.deleteLeaderboardEntry(id) }
         return Result.success(Unit)
     }
 
@@ -485,23 +569,13 @@ class SupabaseOfflineFirstQuizRepository(
     override suspend fun createSponsor(sponsor: SponsorEntity) {
         quizAppDao.insertSponsor(sponsor)
         addAuditLog("SPONSOR_CREATE", "Added Sponsor: ${sponsor.name}")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushSponsor(sponsor)
-            } catch (e: Exception) {}
-        }
+        launchCloudWrite("sponsor") { FirebaseFirestoreSync.pushSponsor(sponsor) }
     }
 
     override suspend fun deleteSponsor(id: String) {
         quizAppDao.deleteSponsorById(id)
         addAuditLog("SPONSOR_DELETE", "Deleted Sponsor ID: $id")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.deleteSponsor(id)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed deleting Sponsor from Firebase: ${e.message}")
-            }
-        }
+        launchCloudWrite("sponsor deletion") { FirebaseFirestoreSync.deleteSponsor(id) }
     }
 
     // Announcements
@@ -524,26 +598,14 @@ class SupabaseOfflineFirstQuizRepository(
         )
         quizAppDao.insertAnnouncement(announcement)
         addAuditLog("ANNOUNCEMENT_CREATE", "Created Announcement: $title")
-        
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushAnnouncement(announcement)
-            } catch (e: Exception) {}
-        }
-        
+        launchCloudWrite("announcement") { FirebaseFirestoreSync.pushAnnouncement(announcement) }
         return Result.success(announcement)
     }
 
     override suspend fun deleteAnnouncement(id: String) {
         quizAppDao.deleteAnnouncementById(id)
         addAuditLog("ANNOUNCEMENT_DELETE", "Deleted Announcement ID: $id")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.deleteAnnouncement(id)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed deleting Announcement from Firebase: ${e.message}")
-            }
-        }
+        launchCloudWrite("announcement deletion") { FirebaseFirestoreSync.deleteAnnouncement(id) }
     }
 
     override suspend fun toggleAnnouncementActive(id: String): Result<Unit> {
@@ -551,11 +613,7 @@ class SupabaseOfflineFirstQuizRepository(
         val updated = announcement.copy(active = !announcement.active)
         quizAppDao.insertAnnouncement(updated)
         addAuditLog("ANNOUNCEMENT_TOGGLE_ACTIVE", "Toggled active state of Announcement ID: $id to ${updated.active}")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushAnnouncement(updated)
-            } catch (e: Exception) {}
-        }
+        launchCloudWrite("announcement status") { FirebaseFirestoreSync.pushAnnouncement(updated) }
         return Result.success(Unit)
     }
 
@@ -568,11 +626,7 @@ class SupabaseOfflineFirstQuizRepository(
         val updated = user.copy(status = status, updatedAt = System.currentTimeMillis())
         quizAppDao.insertUser(updated)
         addAuditLog("SUPER_ADMIN_ACTION", "Set status of ${user.fullName} to $status")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushUser(updated)
-            } catch (e: Exception) {}
-        }
+        launchCloudWrite("user status") { FirebaseFirestoreSync.pushUser(updated) }
         return Result.success(Unit)
     }
 
@@ -581,24 +635,47 @@ class SupabaseOfflineFirstQuizRepository(
         val updated = user.copy(role = role, updatedAt = System.currentTimeMillis())
         quizAppDao.insertUser(updated)
         addAuditLog("SUPER_ADMIN_ACTION", "Promoted/Changed ${user.fullName} to $role")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushUser(updated)
-            } catch (e: Exception) {}
-        }
+        launchCloudWrite("user role") { FirebaseFirestoreSync.pushUser(updated) }
         return Result.success(Unit)
+    }
+
+    override suspend fun adminResetUserPassword(userId: String, newRawPassword: String): Result<Unit> {
+        val actor = _currentUserState.value
+            ?: return Result.failure(Exception("You must be signed in as a Super Admin."))
+        if (actor.role != "Super Admin") {
+            return Result.failure(Exception("Only a Super Admin can reset another user's password."))
+        }
+        if (newRawPassword.length < 6) {
+            return Result.failure(Exception("Temporary password must be at least 6 characters."))
+        }
+        val targetUser = quizAppDao.getUserById(userId)
+            ?: return Result.failure(Exception("User not found."))
+        val updated = targetUser.copy(
+            passwordHash = PasswordHasher.hash(newRawPassword),
+            updatedAt = System.currentTimeMillis()
+        )
+        quizAppDao.insertUser(updated)
+        if (actor.id == targetUser.id) {
+            _currentUserState.value = updated
+        }
+        addAuditLog("ADMIN_PASSWORD_RESET", "Reset password for ${targetUser.fullName}")
+        return try {
+            FirebaseFirestoreSync.pushUser(updated)
+            _syncErrorFlow.value = null
+            Result.success(Unit)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.e("QuizRepository", "Failed syncing admin password reset: ${e.message}", e)
+            _syncErrorFlow.value = "Password updated locally, but could not sync to the cloud."
+            Result.failure(Exception("Updated locally, but failed to sync to cloud: ${e.localizedMessage ?: "check connection"}"))
+        }
     }
 
     override suspend fun deleteUser(userId: String): Result<Unit> {
         quizAppDao.deleteUserById(userId)
         addAuditLog("SUPER_ADMIN_ACTION", "Permanently deleted user: $userId")
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.deleteUser(userId)
-            } catch (e: Exception) {
-                Log.e("QuizRepository", "Failed deleting User from Firebase: ${e.message}")
-            }
-        }
+        launchCloudWrite("user deletion") { FirebaseFirestoreSync.deleteUser(userId) }
         return Result.success(Unit)
     }
 
@@ -612,11 +689,7 @@ class SupabaseOfflineFirstQuizRepository(
             target = target
         )
         quizAppDao.insertAuditLog(log)
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                FirebaseFirestoreSync.pushAuditLog(log)
-            } catch (e: Exception) {}
-        }
+        launchCloudWrite("audit log") { FirebaseFirestoreSync.pushAuditLog(log) }
     }
 
     override suspend fun clearAllAuditLogs(): Result<Unit> {
@@ -637,12 +710,17 @@ class SupabaseOfflineFirstQuizRepository(
         return FirebaseFirestoreSync.forceUploadAll(quizAppDao)
     }
 
-    override suspend fun syncWithRemoteDatabase() {
-        // Try to sync with Firestore remote database first
-        try {
-            FirebaseFirestoreSync.performanceCompleteSync(quizAppDao)
-        } catch (e: Exception) {
-            Log.e("QuizRepository", "Remote database sync failed: ${e.message}")
-        }
+    override suspend fun syncWithRemoteDatabase(): Result<Unit> {
+        val role = _currentUserState.value?.role
+        val isAdmin = role == "Admin" || role == "Super Admin"
+        val res = FirebaseFirestoreSync.performanceCompleteSync(quizAppDao, isAdmin = isAdmin)
+        res.fold(
+            onSuccess = { _syncErrorFlow.value = null },
+            onFailure = { e ->
+                Log.e("QuizRepository", "Remote database sync failed: ${e.message}")
+                _syncErrorFlow.value = "Unable to sync latest records from the server. Check your internet connection."
+            }
+        )
+        return res
     }
 }

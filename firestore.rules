@@ -1,0 +1,294 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'shaibu5278@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return userDocExists()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : 'User';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isSignedIn() && userRole() in ['Admin', 'Super Admin']);
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || (isSignedIn() && userRole() == 'Super Admin');
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || isBoundedString(data[field], maxLen);
+    }
+
+    function isValidUser(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && isBoundedString(data.fullName, 120)
+        && isBoundedString(data.phoneNumber, 40)
+        && isBoundedString(data.email, 200)
+        && isBoundedString(data.region, 80)
+        && isBoundedString(data.constituency, 120)
+        && data.role in ['User', 'Admin', 'Super Admin']
+        && data.status in ['Active', 'Suspended']
+        && isBoundedString(data.profilePhoto, 1000)
+        && isBoundedString(data.passwordHash, 512)
+        && isBoundedString(data.languagePreference, 40)
+        && data.createdAt is int && data.createdAt >= 0
+        && data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function isValidCategory(data) {
+      return isValidId(data.id)
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 120
+        && isBoundedString(data.categoryImage, 1000)
+        && isBoundedString(data.description, 1000);
+    }
+
+    function isValidQuiz(data) {
+      return isValidId(data.id)
+        && isBoundedString(data.categoryId, 128)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isBoundedString(data.description, 2000)
+        && isBoundedString(data.imageUrl, 1000)
+        && isBoundedString(data.sponsorName, 200)
+        && isBoundedString(data.sponsorLogo, 1000)
+        && isBoundedString(data.accessCode, 100)
+        && data.timeLimitMinutes is int && data.timeLimitMinutes >= 0 && data.timeLimitMinutes <= 600
+        && isBoundedString(data.startDate, 80)
+        && isBoundedString(data.endDate, 80)
+        && data.totalQuestions is int && data.totalQuestions >= 0 && data.totalQuestions <= 1000
+        && isBoundedString(data.createdBy, 128)
+        && isBoundedString(data.sponsorId, 128)
+        && data.maxAttempts is int && data.maxAttempts >= 0 && data.maxAttempts <= 100
+        && data.active is bool;
+    }
+
+    function isValidQuestion(data) {
+      return isValidId(data.id)
+        && isValidId(data.quizId)
+        && data.questionText is string && data.questionText.size() >= 1 && data.questionText.size() <= 2000
+        && isBoundedString(data.optionA, 500)
+        && isBoundedString(data.optionB, 500)
+        && isBoundedString(data.optionC, 500)
+        && isBoundedString(data.optionD, 500)
+        && data.correctAnswer in ['A', 'B', 'C', 'D', 'a', 'b', 'c', 'd']
+        && isBoundedString(data.explanation, 2000)
+        && isBoundedString(data.imageUrl, 1000);
+    }
+
+    function isValidAttempt(data) {
+      return isValidId(data.id)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && isValidId(data.quizId)
+        && data.score is int && data.score >= 0 && data.score <= 10000
+        && data.completionTimeSeconds is int && data.completionTimeSeconds >= 0 && data.completionTimeSeconds <= 86400
+        && data.startedAt is int && data.startedAt >= 0
+        && data.submittedAt is int && data.submittedAt >= 0;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return isValidId(data.id)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && isBoundedString(data.userFullName, 120)
+        && isOptionalString(data, 'quizId', 128)
+        && isOptionalString(data, 'categoryId', 128)
+        && data.score is int && data.score >= 0 && data.score <= 10000
+        && data.completionTimeSeconds is int && data.completionTimeSeconds >= 0 && data.completionTimeSeconds <= 86400
+        && data.ranking is int && data.ranking >= 0 && data.ranking <= 1000000
+        && isBoundedString(data.timePeriod, 60)
+        && isBoundedString(data.region, 80)
+        && isBoundedString(data.constituency, 120);
+    }
+
+    function isValidSponsor(data) {
+      return isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && isBoundedString(data.logoUrl, 1000)
+        && isBoundedString(data.description, 1000);
+    }
+
+    function isValidAnnouncement(data) {
+      return isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isBoundedString(data.content, 2000)
+        && isOptionalString(data, 'imageUrl', 1000)
+        && isOptionalString(data, 'linkUrl', 1000)
+        && isOptionalString(data, 'linkLabel', 120)
+        && data.active is bool;
+    }
+
+    function isValidAuditLog(data) {
+      return isValidId(data.id)
+        && isBoundedString(data.adminId, 128)
+        && isBoundedString(data.adminName, 120)
+        && isBoundedString(data.action, 120)
+        && isBoundedString(data.target, 1000)
+        && data.timestamp is int && data.timestamp >= 0;
+    }
+
+    function isValidDiagnostic(data) {
+      return isBoundedString(data.status, 60)
+        && data.timestamp is int && data.timestamp >= 0
+        && isBoundedString(data.device, 200);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().id == userId
+        && incoming().keys().hasAll(['id', 'fullName', 'phoneNumber', 'email', 'region', 'constituency', 'role', 'status', 'profilePhoto', 'passwordHash', 'languagePreference', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'fullName', 'phoneNumber', 'email', 'region', 'constituency', 'role', 'status', 'profilePhoto', 'passwordHash', 'languagePreference', 'createdAt', 'updatedAt'])
+        && (
+          (isOwner(userId) && incoming().role == 'User' && incoming().status == 'Active')
+          || (isOwner(userId) && isBootstrappedAdmin())
+          || isSuperAdmin()
+        );
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phoneNumber', 'email', 'region', 'constituency', 'profilePhoto', 'passwordHash', 'languagePreference', 'updatedAt']))
+          || (isSuperAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phoneNumber', 'email', 'region', 'constituency', 'role', 'status', 'profilePhoto', 'passwordHash', 'languagePreference', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(userId) && isSuperAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().id == categoryId && isAdmin();
+      allow update: if isSignedIn() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(categoryId) && isAdmin();
+    }
+
+    match /quizzes/{quizId} {
+      allow get: if isSignedIn() && isValidId(quizId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(quizId) && isValidQuiz(incoming()) && incoming().id == quizId && isAdmin();
+      allow update: if isSignedIn() && isValidId(quizId) && isValidQuiz(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(quizId) && isAdmin();
+    }
+
+    match /questions/{questionId} {
+      allow get: if isSignedIn() && isValidId(questionId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(questionId) && isValidQuestion(incoming()) && incoming().id == questionId && isAdmin();
+      allow update: if isSignedIn() && isValidId(questionId) && isValidQuestion(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(questionId) && isAdmin();
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(attemptId)
+        && isValidAttempt(incoming())
+        && incoming().id == attemptId
+        && incoming().userId == request.auth.uid
+        && incoming().keys().hasAll(['id', 'userId', 'quizId', 'score', 'completionTimeSeconds', 'startedAt', 'submittedAt'])
+        && incoming().keys().hasOnly(['id', 'userId', 'quizId', 'score', 'completionTimeSeconds', 'startedAt', 'submittedAt']);
+      allow update: if isSignedIn() && isValidId(attemptId) && isValidAttempt(incoming()) && isSuperAdmin();
+      allow delete: if isSignedIn() && isValidId(attemptId) && isSuperAdmin();
+    }
+
+    match /leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().id == entryId
+        && (incoming().userId == request.auth.uid || isAdmin())
+        && incoming().keys().hasAll(['id', 'userId', 'userFullName', 'score', 'completionTimeSeconds', 'ranking', 'timePeriod', 'region', 'constituency'])
+        && incoming().keys().hasOnly(['id', 'userId', 'userFullName', 'quizId', 'categoryId', 'score', 'completionTimeSeconds', 'ranking', 'timePeriod', 'region', 'constituency']);
+      allow update: if isSignedIn() && isValidId(entryId) && isValidLeaderboardEntry(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(entryId) && isAdmin();
+    }
+
+    match /sponsors/{sponsorId} {
+      allow get: if isSignedIn() && isValidId(sponsorId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(sponsorId) && isValidSponsor(incoming()) && incoming().id == sponsorId && isAdmin();
+      allow update: if isSignedIn() && isValidId(sponsorId) && isValidSponsor(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(sponsorId) && isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && isAdmin();
+      allow update: if isSignedIn() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(announcementId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && (incoming().adminId == request.auth.uid || isAdmin())
+        && incoming().keys().hasAll(['id', 'adminId', 'adminName', 'action', 'target', 'timestamp'])
+        && incoming().keys().hasOnly(['id', 'adminId', 'adminName', 'action', 'target', 'timestamp']);
+      allow update: if isSignedIn() && isValidId(logId) && isValidAuditLog(incoming()) && isSuperAdmin();
+      allow delete: if isSignedIn() && isValidId(logId) && isSuperAdmin();
+    }
+
+    match /diagnostics/{diagId} {
+      allow get: if isSignedIn() && isValidId(diagId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isValidId(diagId) && isValidDiagnostic(incoming()) && isAdmin();
+      allow update: if isSignedIn() && isValidId(diagId) && isValidDiagnostic(incoming()) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(diagId) && isAdmin();
+    }
+  }
+}

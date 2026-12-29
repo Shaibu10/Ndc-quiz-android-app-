@@ -42,10 +42,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Local Persistence Database Initialization
+        // Local Persistence Database & Named Firestore Initialization
         val database = AppDatabase.getDatabase(applicationContext)
         val quizAppDao = database.quizAppDao()
-        com.example.data.remote.FirebaseFirestoreSync.startRealtimeSync(quizAppDao)
+        com.example.data.remote.FirebaseFirestoreSync.initialize(applicationContext)
         val repository = SupabaseOfflineFirstQuizRepository(quizAppDao)
         val userPreferences = UserPreferences(applicationContext.dataStore)
 
@@ -54,6 +54,19 @@ class MainActivity : ComponentActivity() {
         val quizViewModel = QuizViewModel(repository, userPreferences)
 
         setContent {
+            DisposableEffect(Unit) {
+                val authListener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { auth ->
+                    if (auth.currentUser == null) {
+                        com.example.data.remote.FirebaseFirestoreSync.stopRealtimeSync()
+                    }
+                }
+                val firebaseAuth = com.google.firebase.auth.FirebaseAuth.getInstance()
+                firebaseAuth.addAuthStateListener(authListener)
+                onDispose {
+                    firebaseAuth.removeAuthStateListener(authListener)
+                    com.example.data.remote.FirebaseFirestoreSync.stopRealtimeSync()
+                }
+            }
             val isDarkTheme by quizViewModel.isDarkTheme.collectAsStateWithLifecycle()
             MyApplicationTheme(darkTheme = isDarkTheme) {
                 val navController = rememberNavController()
@@ -269,9 +282,9 @@ class MainActivity : ComponentActivity() {
                                 .padding(top = 48.dp, start = 16.dp, end = 16.dp)
                         ) {
                             Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)), // NDCCharcoal
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
-                                border = BorderStroke(2.dp, Color(0xFFEAB308)), // NDCGold
+                                border = BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary),
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -286,13 +299,13 @@ class MainActivity : ComponentActivity() {
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .background(Color(0xFFEAB308).copy(alpha = 0.15f), RoundedCornerShape(8.dp)),
+                                            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f), RoundedCornerShape(8.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Campaign,
                                             contentDescription = null,
-                                            tint = Color(0xFFEAB308),
+                                            tint = MaterialTheme.colorScheme.tertiary,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -300,7 +313,7 @@ class MainActivity : ComponentActivity() {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = activeAlert.title.uppercase(),
-                                            color = Color(0xFFEAB308), // NDCGold
+                                            color = MaterialTheme.colorScheme.tertiary,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp,
                                             letterSpacing = 1.sp
@@ -308,7 +321,7 @@ class MainActivity : ComponentActivity() {
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = activeAlert.content,
-                                            color = Color.White,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             fontSize = 12.sp,
                                             lineHeight = 16.sp
                                         )
@@ -330,7 +343,7 @@ class MainActivity : ComponentActivity() {
                                                         android.widget.Toast.makeText(currentContext, "Could not open link", android.widget.Toast.LENGTH_SHORT).show()
                                                     }
                                                 },
-                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)), // NDCGreen
+                                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                                 shape = RoundedCornerShape(8.dp),
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                                 modifier = Modifier
@@ -339,7 +352,7 @@ class MainActivity : ComponentActivity() {
                                             ) {
                                                 Text(
                                                     text = if (!activeAlert.linkLabel.isNullOrBlank()) activeAlert.linkLabel.uppercase() else "LEARN MORE",
-                                                    color = Color.White,
+                                                    color = MaterialTheme.colorScheme.onPrimary,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 11.sp
                                                 )
@@ -349,13 +362,13 @@ class MainActivity : ComponentActivity() {
                                     Spacer(modifier = Modifier.width(8.dp))
                                     IconButton(
                                         onClick = { dismissedAlertIds = dismissedAlertIds + activeAlert.id },
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = "Dismiss Active Alert",
-                                            tint = Color.LightGray,
-                                            modifier = Modifier.size(16.dp)
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }

@@ -72,6 +72,9 @@ interface QuizAppDao {
     @Query("SELECT * FROM attempts WHERE userId = :userId ORDER BY submittedAt DESC")
     fun getAttemptsByUserFlow(userId: String): Flow<List<QuizAttemptEntity>>
 
+    @Query("SELECT * FROM attempts ORDER BY submittedAt DESC")
+    fun getAllAttemptsFlow(): Flow<List<QuizAttemptEntity>>
+
     @Query("SELECT * FROM leaderboard WHERE quizId = :quizId ORDER BY score DESC, completionTimeSeconds ASC")
     fun getLeaderboardByQuizFlow(quizId: String): Flow<List<LeaderboardEntity>>
 

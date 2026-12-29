@@ -1,10 +1,9 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import android.net.Uri
 import android.view.WindowManager
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
@@ -54,72 +53,66 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.auth.GoogleSignInButton
+import com.example.auth.attemptAutoSignIn
+import com.example.auth.signOutFromGoogle
 import com.example.data.local.*
+import com.example.ui.util.exportAuditLogsToPdf
+import com.example.ui.util.exportLeaderboardToPdf
+import com.example.ui.util.exportUsersToPdf
 import com.example.ui.viewmodel.AuthViewModel
 import com.example.ui.viewmodel.QuizViewModel
+import com.example.util.NetworkUtils
+import androidx.credentials.CredentialManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-import android.graphics.pdf.PdfDocument
-import android.graphics.Paint
-import android.graphics.Canvas
-import android.graphics.Color as AndroidColor
-import java.io.File
-import java.io.FileOutputStream
-import android.content.Intent
-import androidx.core.content.FileProvider
-import android.net.Uri
-import android.os.Environment
-
-// NDC Brand Colors
-val NDCGreen = Color(0xFF007A33)   // Rich revolutionary land
-val NDCRed = Color(0xFFD22630)     // Sacrificial blood of martyrs
+// NDC Brand Colors (aligned with obsidian-emerald Theme.kt)
+val NDCGreen = Color(0xFF008F3C)          // Vibrant NDC Emerald
+val NDCRed = Color(0xFFE02D37)            // Bold NDC Crimson
 val NDCOffWhite = Color(0xFFF8FAFC)
-val NDCCharcoal = Color(0xFF1E293B)  // Premium container
-val NDCDarkBg = Color(0xFF0F172A)    // Elegant dark
-val NDCGold = Color(0xFFEAB308)      // Victory accent
+val NDCCharcoal = Color(0xFF111B2E)       // Elevated slate card surface
+val NDCSurfaceElevated = Color(0xFF192740)// Elevated input / chip surface
+val NDCDarkBg = Color(0xFF070D19)         // Deep obsidian navy background
+val NDCGold = Color(0xFFF5C518)           // Victory gold accent
+val NDCBorder = Color(0xFF283A5A)         // Crisp subtle slate border
+
+fun Modifier.atmosphericBackdrop(): Modifier = this.drawBehind {
+    drawRect(color = NDCDarkBg)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(NDCGreen.copy(alpha = 0.22f), Color.Transparent),
+            center = Offset(size.width * 0.12f, size.height * 0.08f),
+            radius = size.maxDimension * 0.58f
+        )
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(NDCGold.copy(alpha = 0.10f), Color.Transparent),
+            center = Offset(size.width * 0.92f, size.height * 0.88f),
+            radius = size.maxDimension * 0.50f
+        )
+    )
+}
 
 @Composable
 fun NDCLogo(modifier: Modifier = Modifier, size: Int = 80) {
-    Box(
-        modifier = modifier
-            .size(size.dp)
-            .background(NDCGreen, CircleShape)
-            .border(2.dp, NDCGold, CircleShape),
-        contentAlignment = Alignment.Center
+    Surface(
+        modifier = modifier.size(size.dp),
+        shape = CircleShape,
+        color = Color(0xFFFBFBFB),
+        shadowElevation = 10.dp,
+        border = BorderStroke(2.5.dp, Brush.linearGradient(listOf(NDCGold, NDCGreen, NDCRed)))
     ) {
-        // Simple canvas drawing representing umbrella Akatamanso + Eagle
-        Canvas(modifier = Modifier.size((size * 0.7f).dp)) {
-            // Draw umbrella dome
-            drawArc(
-                color = Color.White,
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = false,
-                style = Stroke(width = 8f, cap = StrokeCap.Round)
-            )
-            // Umbrella ribs / handle
-            drawLine(
-                color = Color.White,
-                start = Offset(size.dp.toPx() * 0.35f, size.dp.toPx() * 0.35f),
-                end = Offset(size.dp.toPx() * 0.35f, size.dp.toPx() * 0.55f),
-                strokeWidth = 6f
-            )
-            // Rib 2 hook
-            drawArc(
-                color = Color.White,
-                startAngle = 0f,
-                sweepAngle = 180f,
-                useCenter = false,
-                style = Stroke(width = 6f),
-                topLeft = Offset(size.dp.toPx() * 0.3f, size.dp.toPx() * 0.53f),
-                size = androidx.compose.ui.geometry.Size(15f, 15f)
-            )
-            // Color segments
-            drawCircle(color = NDCRed, radius = 8f, center = Offset(size.dp.toPx() * 0.15f, size.dp.toPx() * 0.25f))
-            drawCircle(color = NDCGold, radius = 8f, center = Offset(size.dp.toPx() * 0.35f, size.dp.toPx() * 0.10f))
-            drawCircle(color = Color.Black, radius = 8f, center = Offset(size.dp.toPx() * 0.55f, size.dp.toPx() * 0.25f))
-        }
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.ndc_ghana_quiz_icon),
+            contentDescription = "NDC Quiz App Logo",
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding((size * 0.06f).dp)
+                .clip(CircleShape)
+        )
     }
 }
 
@@ -143,35 +136,51 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .atmosphericBackdrop(),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 32.dp)
         ) {
-            NDCLogo(size = 120)
-            Spacer(modifier = Modifier.height(24.dp))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(148.dp)
+                    .background(NDCGreen.copy(alpha = 0.14f), CircleShape)
+                    .border(1.dp, NDCGold.copy(alpha = 0.35f), CircleShape)
+            ) {
+                NDCLogo(size = 118)
+            }
+            Spacer(modifier = Modifier.height(28.dp))
             Text(
-                text = "NDC GHANA QUIZ",
-                fontSize = 28.sp,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.SansSerif,
+                text = "NDC QUIZ APP",
+                style = MaterialTheme.typography.headlineLarge,
+                color = NDCOffWhite,
                 letterSpacing = 2.sp
             )
-            Text(
-                text = "Unity, Stability, and Development",
-                fontSize = 14.sp,
-                color = NDCGreen,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                color = NDCGreen.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, NDCGreen.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(
+                    text = "Unity • Stability • Development",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFF9BF0B8),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
             Spacer(modifier = Modifier.height(48.dp))
-            CircularProgressIndicator(
+            LinearProgressIndicator(
                 color = NDCGold,
-                strokeWidth = 4.dp,
-                modifier = Modifier.size(36.dp)
+                trackColor = Color.White.copy(alpha = 0.12f),
+                modifier = Modifier
+                    .width(140.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
             )
         }
     }
@@ -188,116 +197,138 @@ fun OnboardingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NDCCharcoal),
+            .atmosphericBackdrop()
+            .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .widthIn(max = 520.dp)
+                .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
-                horizontalArrangement = Arrangement.End
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = "NDC Quiz App",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = NDCGold
+                )
                 TextButton(onClick = {
                     authViewModel.completeOnboarding()
                     onOnboardingFinished()
                 }) {
-                    Text("SKIP", color = NDCGold, fontWeight = FontWeight.Bold)
+                    Text("SKIP", color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
                 }
             }
 
             AnimatedContent(
                 targetState = step,
-                transitionSpec = {
-                    fadeIn() togetherWith fadeOut()
-                },
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "OnboardingStep"
             ) { currentStep ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                Surface(
+                    color = NDCCharcoal.copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(28.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    when (currentStep) {
-                        1 -> {
-                            NDCLogo(size = 100)
-                            Spacer(modifier = Modifier.height(24.dp))
-                            Text(
-                                "Welcome Comrade!",
-                                fontSize = 24.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                "Join the National Democratic Congress quiz league. Test your understanding of Ghana's progressive party history and democratic transitions.",
-                                fontSize = 15.sp,
-                                color = Color.LightGray,
-                                textAlign = TextAlign.Center,
-                                lineHeight = 22.sp
-                            )
-                        }
-                        2 -> {
-                            Icon(Icons.Default.School, contentDescription = "School", tint = NDCGold, modifier = Modifier.size(100.dp))
-                            Spacer(modifier = Modifier.height(24.dp))
-                            Text(
-                                "How the Quiz Works",
-                                fontSize = 24.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                "Select a category, unlock access utilizing custom passcode where required, and answer questions within the countdown timer limits.",
-                                fontSize = 15.sp,
-                                color = Color.LightGray,
-                                textAlign = TextAlign.Center,
-                                lineHeight = 22.sp
-                            )
-                        }
-                        3 -> {
-                            Icon(Icons.Default.EmojiEvents, contentDescription = "Prizes", tint = NDCGreen, modifier = Modifier.size(100.dp))
-                            Spacer(modifier = Modifier.height(24.dp))
-                            Text(
-                                "Compete & Win Prizes",
-                                fontSize = 24.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                "Earn points, level up on constituency leaderboards, and stand a chance to win handsome prizes sponsored by party leaders and patriots.",
-                                fontSize = 15.sp,
-                                color = Color.LightGray,
-                                textAlign = TextAlign.Center,
-                                lineHeight = 22.sp
-                            )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 36.dp)
+                    ) {
+                        when (currentStep) {
+                            1 -> {
+                                NDCLogo(size = 104)
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Text(
+                                    "Welcome, Comrade!",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = NDCOffWhite,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    "Join the NDC Quiz App league. Test your knowledge of Ghana's progressive party history and democratic milestones.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Color(0xFF94A3B8),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            2 -> {
+                                Box(
+                                    modifier = Modifier
+                                        .size(100.dp)
+                                        .background(NDCGold.copy(alpha = 0.14f), CircleShape)
+                                        .border(1.5.dp, NDCGold.copy(alpha = 0.45f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.School, contentDescription = "How quizzes work", tint = NDCGold, modifier = Modifier.size(50.dp))
+                                }
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Text(
+                                    "Focused Quiz Arena",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = NDCOffWhite,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    "Pick a category, unlock private quizzes with an access code, and beat the countdown timer with built-in fair-play checks.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Color(0xFF94A3B8),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            3 -> {
+                                Box(
+                                    modifier = Modifier
+                                        .size(100.dp)
+                                        .background(NDCGreen.copy(alpha = 0.16f), CircleShape)
+                                        .border(1.5.dp, NDCGreen.copy(alpha = 0.5f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.EmojiEvents, contentDescription = "Leaderboard and prizes", tint = NDCGreen, modifier = Modifier.size(50.dp))
+                                }
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Text(
+                                    "Climb the Leaderboard",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = NDCOffWhite,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    "Earn points, represent your region and constituency, and compete for top honors and sponsored prizes.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Color(0xFF94A3B8),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Bottom elements
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // Carousel Indicators
                 Row(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(bottom = 24.dp)
                 ) {
                     repeat(3) { index ->
+                        val active = step == index + 1
                         Box(
                             modifier = Modifier
-                                .padding(4.dp)
-                                .size(width = if (step == index + 1) 24.dp else 8.dp, height = 8.dp)
+                                .padding(horizontal = 4.dp)
+                                .size(width = if (active) 28.dp else 8.dp, height = 8.dp)
                                 .clip(CircleShape)
-                                .background(if (step == index + 1) NDCGreen else Color.Gray)
+                                .background(if (active) NDCGold else Color.White.copy(alpha = 0.2f))
                         )
                     }
                 }
@@ -311,13 +342,19 @@ fun OnboardingScreen(
                             onOnboardingFinished()
                         }
                     },
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                         .testTag("onboarding_next_button")
                 ) {
-                    Text(if (step == 3) "GET STARTED" else "NEXT", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (step == 3) "GET STARTED" else "NEXT",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        letterSpacing = 1.sp
+                    )
                 }
             }
         }
@@ -335,82 +372,125 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var rememberMe by remember { mutableStateOf(false) }
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
+    var resetEmail by remember { mutableStateOf("") }
+    var isSendingReset by remember { mutableStateOf(false) }
+    var resetFeedback by remember { mutableStateOf<String?>(null) }
+    var resetIsError by remember { mutableStateOf(false) }
 
     val isLoading by authViewModel.isLoading.collectAsStateWithLifecycle()
     val authError by authViewModel.authError.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    Column(
+    LaunchedEffect(Unit) {
+        attemptAutoSignIn(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = { firebaseUser ->
+                authViewModel.onGoogleAuthenticated(firebaseUser) { user ->
+                    onLoginSuccess(user)
+                }
+            },
+            onUnauthenticated = {},
+            scope = scope
+        )
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .atmosphericBackdrop()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        NDCLogo(size = 90)
-            Spacer(modifier = Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 480.dp)
+                .align(Alignment.Center)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            NDCLogo(size = 94)
+            Spacer(modifier = Modifier.height(18.dp))
             Text(
-                text = "NDC QUIZ COMBAT",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                text = "NDC QUIZ APP",
+                style = MaterialTheme.typography.headlineLarge,
+                color = NDCOffWhite,
+                letterSpacing = 1.5.sp
             )
             Text(
-                text = "Enter your credential details to log in",
-                fontSize = 14.sp,
-                color = Color.LightGray,
-                modifier = Modifier.padding(top = 4.dp)
+                text = "Sign in to continue to the quiz arena",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFF94A3B8),
+                modifier = Modifier.padding(top = 6.dp)
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
-            // Inputs card
+            // Elevated glass inputs card
             Card(
-                colors = CardDefaults.cardColors(containerColor = NDCDarkBg),
-                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = NDCCharcoal.copy(alpha = 0.94f)),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                shape = RoundedCornerShape(22.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    
-                    TextField(
+                Column(modifier = Modifier.padding(20.dp)) {
+
+                    OutlinedTextField(
                         value = emailOrPhone,
                         onValueChange = { emailOrPhone = it },
                         label = { Text("Email or Phone Number") },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = NDCGold) },
                         modifier = Modifier.fillMaxWidth().testTag("username_input"),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = NDCCharcoal,
-                            unfocusedContainerColor = NDCCharcoal,
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = NDCSurfaceElevated,
+                            unfocusedContainerColor = NDCDarkBg.copy(alpha = 0.7f),
+                            focusedTextColor = NDCOffWhite,
+                            unfocusedTextColor = NDCOffWhite,
+                            focusedBorderColor = NDCGreen,
+                            unfocusedBorderColor = NDCBorder,
+                            focusedLabelColor = NDCGold,
+                            unfocusedLabelColor = Color(0xFF94A3B8)
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    TextField(
+                    OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
                         label = { Text("Password") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = NDCGold) },
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = null
+                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                    tint = Color(0xFF94A3B8)
                                 )
                             }
                         },
                         modifier = Modifier.fillMaxWidth().testTag("password_input"),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = NDCCharcoal,
-                            unfocusedContainerColor = NDCCharcoal,
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = NDCSurfaceElevated,
+                            unfocusedContainerColor = NDCDarkBg.copy(alpha = 0.7f),
+                            focusedTextColor = NDCOffWhite,
+                            unfocusedTextColor = NDCOffWhite,
+                            focusedBorderColor = NDCGreen,
+                            unfocusedBorderColor = NDCBorder,
+                            focusedLabelColor = NDCGold,
+                            unfocusedLabelColor = Color(0xFF94A3B8)
                         )
                     )
 
@@ -423,14 +503,33 @@ fun LoginScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Checkbox(
-                            checked = rememberMe,
-                            onCheckedChange = { rememberMe = it },
-                            colors = CheckboxDefaults.colors(checkedColor = NDCGreen, uncheckedColor = Color.White)
-                        )
-                        Text("Remember Me", color = Color.White, fontSize = 14.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = rememberMe,
+                                onCheckedChange = { rememberMe = it },
+                                colors = CheckboxDefaults.colors(checkedColor = NDCGreen, uncheckedColor = Color.White)
+                            )
+                            Text("Remember Me", color = Color.White, fontSize = 14.sp)
+                        }
+                        TextButton(
+                            onClick = {
+                                resetEmail = if (emailOrPhone.contains("@")) emailOrPhone.trim() else ""
+                                resetFeedback = null
+                                resetIsError = false
+                                showForgotPasswordDialog = true
+                            },
+                            modifier = Modifier.testTag("forgot_password_button")
+                        ) {
+                            Text(
+                                text = "Forgot Password?",
+                                color = NDCGold,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -456,6 +555,37 @@ fun LoginScreen(
                         ) {
                             Text("LOG IN", color = Color.White, fontWeight = FontWeight.Bold)
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.2f))
+                            Text(
+                                text = "  OR  ",
+                                color = Color.LightGray,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.2f))
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        GoogleSignInButton(
+                            onAuthSuccess = { firebaseUser ->
+                                authViewModel.onGoogleAuthenticated(firebaseUser) { user ->
+                                    onLoginSuccess(user)
+                                }
+                            },
+                            onAuthError = { errorMsg ->
+                                authViewModel.setAuthError(errorMsg)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            contentColor = Color.White
+                        )
                     }
                 }
             }
@@ -466,6 +596,113 @@ fun LoginScreen(
                 Text("Don't have an account? Register Here", color = NDCGold, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+
+    if (showForgotPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSendingReset) {
+                    showForgotPasswordDialog = false
+                }
+            },
+            containerColor = NDCCharcoal,
+            title = {
+                Text(
+                    text = "Reset Password",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Enter your email address to request a password reset link. If you sign in with Google, use Sign in with Google instead. For phone or locally created accounts, ask a Super Admin to set a temporary password in the Admin Portal.",
+                        color = Color.LightGray,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                    TextField(
+                        value = resetEmail,
+                        onValueChange = {
+                            resetEmail = it
+                            resetFeedback = null
+                        },
+                        label = { Text("Registered Email") },
+                        singleLine = true,
+                        enabled = !isSendingReset,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("forgot_password_email_input"),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = NDCDarkBg,
+                            unfocusedContainerColor = NDCDarkBg,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        )
+                    )
+                    resetFeedback?.let { message ->
+                        Surface(
+                            color = if (resetIsError) NDCRed.copy(alpha = 0.18f) else NDCGreen.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = message,
+                                color = if (resetIsError) Color(0xFFFFB4AB) else Color(0xFF9EE6B8),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        isSendingReset = true
+                        resetFeedback = null
+                        authViewModel.sendPasswordResetEmail(resetEmail) { result ->
+                            isSendingReset = false
+                            result.fold(
+                                onSuccess = { msg ->
+                                    resetIsError = false
+                                    resetFeedback = msg
+                                },
+                                onFailure = { err ->
+                                    resetIsError = true
+                                    resetFeedback = err.message ?: "Unable to send password reset email."
+                                }
+                            )
+                        }
+                    },
+                    enabled = !isSendingReset,
+                    colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
+                    modifier = Modifier.testTag("send_reset_link_button")
+                ) {
+                    if (isSendingReset) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("SEND RESET LINK", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showForgotPasswordDialog = false },
+                    enabled = !isSendingReset
+                ) {
+                    Text("CLOSE", color = Color.LightGray)
+                }
+            }
+        )
+    }
 }
 
 // 4. REGISTRATION SCREEN
@@ -491,24 +728,35 @@ fun RegisterScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NDCCharcoal)
+            .atmosphericBackdrop()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        NDCLogo(size = 80)
-            Spacer(modifier = Modifier.height(12.dp))
-            Text("Comrade Registration", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Enter details to create your secure ID", fontSize = 14.sp, color = Color.LightGray)
+        NDCLogo(size = 82)
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                "Create Your Account",
+                style = MaterialTheme.typography.headlineMedium,
+                color = NDCOffWhite
+            )
+            Text(
+                "Join NDC Quiz App today",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFF94A3B8),
+                modifier = Modifier.padding(top = 4.dp)
+            )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             Card(
-                colors = CardDefaults.cardColors(containerColor = NDCDarkBg),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+                colors = CardDefaults.cardColors(containerColor = NDCCharcoal.copy(alpha = 0.94f)),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     TextField(
@@ -670,80 +918,69 @@ fun HomeScreen(
     var expanded by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     val context = LocalContext.current
-
-    LaunchedEffect(Unit) {
-        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = connectivityManager.activeNetwork
-        val capabilities = connectivityManager.getNetworkCapabilities(network)
-        val isConnected = capabilities != null && (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
-        
-        if (!isConnected) {
-            Toast.makeText(context, "No Internet Connection. Sync is currently disabled.", Toast.LENGTH_LONG).show()
-        }
-    }
+    val isConnected by remember(context) { NetworkUtils.observeIsConnected(context) }
+        .collectAsStateWithLifecycle(initialValue = NetworkUtils.isConnected(context))
+    val syncError by quizViewModel.syncError.collectAsStateWithLifecycle()
 
     Scaffold(
         bottomBar = {
-            NavigationBar(containerColor = NDCDarkBg) {
-                NavigationBarItem(
-                    selected = activeTab == "Quizzes",
-                    onClick = { activeTab = "Quizzes" },
-                    icon = { Icon(Icons.Default.Quiz, contentDescription = null) },
-                    label = { Text("Quizzes") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = NDCGreen,
-                        selectedTextColor = NDCGreen,
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray
+            Column(
+                modifier = Modifier
+                    .background(NDCCharcoal)
+                    .navigationBarsPadding()
+            ) {
+                HorizontalDivider(color = NDCBorder.copy(alpha = 0.6f), thickness = 1.dp)
+                NavigationBar(
+                    containerColor = NDCCharcoal,
+                    tonalElevation = 0.dp
+                ) {
+                    val navColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = NDCGold,
+                        selectedTextColor = NDCOffWhite,
+                        indicatorColor = NDCGreen.copy(alpha = 0.24f),
+                        unselectedIconColor = Color(0xFF8DA0BC),
+                        unselectedTextColor = Color(0xFF8DA0BC)
                     )
-                )
-                NavigationBarItem(
-                    selected = activeTab == "Leaderboard",
-                    onClick = {
-                        activeTab = "Leaderboard"
-                        navController.navigate("leaderboard")
-                    },
-                    icon = { Icon(Icons.Default.Leaderboard, contentDescription = null) },
-                    label = { Text("Leaders") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = NDCGreen,
-                        selectedTextColor = NDCGreen,
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray
-                    )
-                )
-                if (currentUser?.role == "Admin" || currentUser?.role == "Super Admin") {
                     NavigationBarItem(
-                        selected = activeTab == "Admin",
+                        selected = activeTab == "Quizzes",
+                        onClick = { activeTab = "Quizzes" },
+                        icon = { Icon(Icons.Default.Quiz, contentDescription = "Quizzes") },
+                        label = { Text("Quizzes", fontWeight = if (activeTab == "Quizzes") FontWeight.SemiBold else FontWeight.Normal) },
+                        colors = navColors
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == "Leaderboard",
                         onClick = {
-                            activeTab = "Admin"
-                            navController.navigate("admin_dashboard")
+                            activeTab = "Leaderboard"
+                            navController.navigate("leaderboard")
                         },
-                        icon = { Icon(Icons.Default.AdminPanelSettings, contentDescription = null) },
-                        label = { Text("Admin") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = NDCGreen,
-                            selectedTextColor = NDCGreen,
-                            unselectedIconColor = Color.Gray,
-                            unselectedTextColor = Color.Gray
+                        icon = { Icon(Icons.Default.Leaderboard, contentDescription = "Leaders") },
+                        label = { Text("Leaders", fontWeight = if (activeTab == "Leaderboard") FontWeight.SemiBold else FontWeight.Normal) },
+                        colors = navColors
+                    )
+                    if (currentUser?.role == "Admin" || currentUser?.role == "Super Admin") {
+                        NavigationBarItem(
+                            selected = activeTab == "Admin",
+                            onClick = {
+                                activeTab = "Admin"
+                                navController.navigate("admin_dashboard")
+                            },
+                            icon = { Icon(Icons.Default.AdminPanelSettings, contentDescription = "Admin") },
+                            label = { Text("Admin", fontWeight = if (activeTab == "Admin") FontWeight.SemiBold else FontWeight.Normal) },
+                            colors = navColors
                         )
+                    }
+                    NavigationBarItem(
+                        selected = activeTab == "Profile",
+                        onClick = {
+                            activeTab = "Profile"
+                            navController.navigate("profile")
+                        },
+                        icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
+                        label = { Text("Profile", fontWeight = if (activeTab == "Profile") FontWeight.SemiBold else FontWeight.Normal) },
+                        colors = navColors
                     )
                 }
-                NavigationBarItem(
-                    selected = activeTab == "Profile",
-                    onClick = {
-                        activeTab = "Profile"
-                        navController.navigate("profile")
-                    },
-                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                    label = { Text("Profile") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = NDCGreen,
-                        selectedTextColor = NDCGreen,
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray
-                    )
-                )
             }
         },
         containerColor = NDCDarkBg
@@ -752,47 +989,149 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+                .atmosphericBackdrop()
         ) {
             // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(NDCCharcoal)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Surface(
+                color = NDCCharcoal.copy(alpha = 0.92f),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NDCLogo(size = 46)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "Akatamanso Portal",
-                            fontSize = 13.sp,
-                            color = NDCGold,
-                            fontWeight = FontWeight.Bold
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            NDCLogo(size = 46)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "NDC QUIZ APP",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NDCGold,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.4.sp
+                                )
+                                Text(
+                                    text = currentUser?.fullName ?: "Guest Comrade",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = NDCOffWhite,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        val logoutScope = rememberCoroutineScope()
+                        val logoutCredentialManager = remember(context) { CredentialManager.create(context) }
+                        Surface(
+                            color = NDCRed.copy(alpha = 0.14f),
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, NDCRed.copy(alpha = 0.35f))
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    signOutFromGoogle(
+                                        credentialManager = logoutCredentialManager,
+                                        scope = logoutScope,
+                                        beforeSignOut = {
+                                            com.example.data.remote.FirebaseFirestoreSync.stopRealtimeSync()
+                                        },
+                                        onSignOutComplete = {
+                                            authViewModel.logout {
+                                                navController.navigate("login") {
+                                                    popUpTo("home") { inclusive = true }
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.Logout,
+                                    contentDescription = "Logout",
+                                    tint = NDCRed,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = NDCBorder.copy(alpha = 0.6f), thickness = 1.dp)
+                }
+            }
+
+            // Persistent Offline / Sync Warning Banners
+            AnimatedVisibility(visible = !isConnected) {
+                Surface(
+                    color = NDCRed.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, NDCRed.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WifiOff,
+                            contentDescription = "Offline",
+                            tint = NDCRed,
+                            modifier = Modifier.size(18.dp)
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = currentUser?.fullName ?: "Guest Comrade",
-                            fontSize = 16.sp,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "No validated internet connection. Live syncing and starting new quizzes are paused.",
+                            color = NDCOffWhite,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
                         )
                     }
                 }
+            }
 
-                Row {
-                    IconButton(onClick = {
-                        authViewModel.logout {
-                            navController.navigate("login") {
-                                popUpTo("home") { inclusive = true }
-                            }
+            AnimatedVisibility(visible = isConnected && !syncError.isNullOrBlank()) {
+                Surface(
+                    color = NDCGold.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, NDCGold.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SyncProblem,
+                            contentDescription = "Sync warning",
+                            tint = NDCGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = syncError.orEmpty(),
+                            color = NDCOffWhite,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { quizViewModel.clearSyncError() }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Dismiss sync warning",
+                                tint = Color(0xFFB0C0D8),
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
-                    }) {
-                        Icon(Icons.Default.Logout, contentDescription = "Logout", tint = NDCRed)
                     }
                 }
             }
@@ -801,64 +1140,98 @@ fun HomeScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Global Search Bar
-                    TextField(
+                    OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { quizViewModel.updateSearchQuery(it) },
-                        placeholder = { Text("Search Quizzes, Categories...", color = Color.Gray) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, Color.Gray.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = NDCCharcoal,
+                        placeholder = { Text("Search quizzes or categories...", color = Color(0xFF8DA0BC)) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = NDCGold) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { quizViewModel.updateSearchQuery("") }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear search", tint = Color(0xFF8DA0BC))
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = NDCSurfaceElevated,
                             unfocusedContainerColor = NDCCharcoal,
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                            focusedTextColor = NDCOffWhite,
+                            unfocusedTextColor = NDCOffWhite,
+                            focusedBorderColor = NDCGreen,
+                            unfocusedBorderColor = NDCBorder,
+                            cursorColor = NDCGold
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                 }
 
                 // Announcements
                 val activeAnnouncements = announcements.filter { it.active }
                 if (activeAnnouncements.isNotEmpty() && searchQuery.isEmpty()) {
                     item {
-                        Text("Announcements", fontSize = 14.sp, color = NDCGold, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.Campaign, contentDescription = null, tint = NDCGold, modifier = Modifier.size(16.dp))
+                            Text(
+                                "ANNOUNCEMENTS",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NDCGold,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(activeAnnouncements) { announce ->
                                 Card(
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                    border = BorderStroke(1.dp, NDCGreen),
-                                    modifier = Modifier.width(280.dp)
+                                    colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, NDCGreen.copy(alpha = 0.55f)),
+                                    modifier = Modifier.width(288.dp)
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
                                         if (!announce.imageUrl.isNullOrBlank()) {
                                             AsyncImage(
                                                 model = announce.imageUrl,
                                                 contentDescription = "Announcement Image",
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(115.dp)
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(MaterialTheme.colorScheme.background),
+                                                    .height(120.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(NDCDarkBg),
                                                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                             )
-                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Spacer(modifier = Modifier.height(10.dp))
                                         }
-                                        Text(announce.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                                        Text(
+                                            announce.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = NDCOffWhite
+                                        )
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        Text(announce.content, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            announce.content,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFFB8C7DC),
+                                            maxLines = 4,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
 
                                         if (!announce.linkUrl.isNullOrBlank()) {
                                             val currentUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
@@ -878,12 +1251,12 @@ fun HomeScreen(
                                                     }
                                                 },
                                                 colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
-                                                shape = RoundedCornerShape(8.dp),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(top = 8.dp)
-                                                    .height(34.dp)
+                                                    .padding(top = 10.dp)
+                                                    .heightIn(min = 40.dp)
                                             ) {
                                                 Text(
                                                     text = if (!announce.linkLabel.isNullOrBlank()) announce.linkLabel.uppercase() else "LEARN MORE",
@@ -897,13 +1270,19 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(22.dp))
                     }
                 }
 
                 // Categories Filter
                 item {
-                    Text("FILTER BY CATEGORY", fontSize = 12.sp, color = NDCGold, fontWeight = FontWeight.Bold)
+                    Text(
+                        "FILTER BY CATEGORY",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NDCGold,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
 
                     ExposedDropdownMenuBox(
@@ -914,24 +1293,32 @@ fun HomeScreen(
                             value = selectedCategory?.categoryName ?: "All Categories",
                             onValueChange = {},
                             readOnly = true,
+                            leadingIcon = {
+                                Icon(Icons.Default.Category, contentDescription = null, tint = NDCGreen, modifier = Modifier.size(18.dp))
+                            },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .menuAnchor(),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = NDCCharcoal,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = NDCSurfaceElevated,
                                 unfocusedContainerColor = NDCCharcoal,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
+                                focusedTextColor = NDCOffWhite,
+                                unfocusedTextColor = NDCOffWhite,
+                                focusedBorderColor = NDCGreen,
+                                unfocusedBorderColor = NDCBorder
                             )
                         )
                         ExposedDropdownMenu(
                             expanded = expanded,
                             onDismissRequest = { expanded = false },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(NDCCharcoal)
                         ) {
                             DropdownMenuItem(
-                                text = { Text("All Categories") },
+                                text = { Text("All Categories", color = NDCOffWhite) },
                                 onClick = {
                                     selectedCategory = null
                                     expanded = false
@@ -939,7 +1326,7 @@ fun HomeScreen(
                             )
                             categories.forEach { category ->
                                 DropdownMenuItem(
-                                    text = { Text(category.categoryName) },
+                                    text = { Text(category.categoryName, color = NDCOffWhite) },
                                     onClick = {
                                         selectedCategory = category
                                         expanded = false
@@ -948,12 +1335,24 @@ fun HomeScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                 }
 
                 // Quizzes List filtered by Search Query and Category
                 item {
-                    Text("ACTIVE LEAGUE QUIZZES", fontSize = 12.sp, color = NDCGold, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "ACTIVE LEAGUE QUIZZES",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NDCGold,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                 }
 
@@ -965,81 +1364,140 @@ fun HomeScreen(
 
                 if (filteredQuizzes.isEmpty()) {
                     item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            Text("No quizzes found matching search.", color = Color.Gray, fontSize = 14.sp)
+                        Surface(
+                            color = NDCCharcoal,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, NDCBorder.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    Icons.Default.SearchOff,
+                                    contentDescription = null,
+                                    tint = Color(0xFF8DA0BC),
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    "No quizzes found matching your filter.",
+                                    color = Color(0xFFB8C7DC),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 } else {
                     items(filteredQuizzes) { quiz ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 6.dp)
                                 .clickable {
-                                    val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                                    val network = connectivityManager.activeNetwork
-                                    val capabilities = connectivityManager.getNetworkCapabilities(network)
-                                    val isConnected = capabilities != null && (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
-                                    
-                                    if (isConnected) {
+                                    if (NetworkUtils.isConnected(context)) {
                                         onNavigateToQuiz(quiz)
                                     } else {
-                                        Toast.makeText(context, "No Internet Connection. Cannot start quiz.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            "No internet connection. Please connect before starting a quiz.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
                                     }
                                 }
                                 .testTag("quiz_card_${quiz.id}")
                         ) {
-                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 AsyncImage(
                                     model = quiz.imageUrl,
-                                    contentDescription = null,
+                                    contentDescription = quiz.title,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(70.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .size(76.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(NDCSurfaceElevated)
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             quiz.title,
+                                            style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            fontSize = 15.sp,
+                                            color = NDCOffWhite,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
                                         if (quiz.accessCode.isNotEmpty()) {
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Icon(Icons.Default.Lock, contentDescription = "Locked", tint = NDCGold, modifier = Modifier.size(14.dp))
+                                            Icon(
+                                                Icons.Default.Lock,
+                                                contentDescription = "Locked",
+                                                tint = NDCGold,
+                                                modifier = Modifier.size(14.dp)
+                                            )
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         quiz.description,
-                                        color = Color.LightGray,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFB8C7DC),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Timer, contentDescription = null, tint = NDCGold, modifier = Modifier.size(13.dp))
-                                            Spacer(modifier = Modifier.width(2.dp))
-                                            Text("${quiz.timeLimitMinutes} Mins", color = NDCGold, fontSize = 11.sp)
+                                        Surface(
+                                            color = NDCGold.copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            ) {
+                                                Icon(Icons.Default.Timer, contentDescription = null, tint = NDCGold, modifier = Modifier.size(12.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("${quiz.timeLimitMinutes} Mins", color = NDCGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            }
                                         }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.HelpCenter, contentDescription = null, tint = NDCGreen, modifier = Modifier.size(13.dp))
-                                            Spacer(modifier = Modifier.width(2.dp))
-                                            Text("${quiz.totalQuestions} Questions", color = NDCGreen, fontSize = 11.sp)
+                                        Surface(
+                                            color = NDCGreen.copy(alpha = 0.18f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            ) {
+                                                Icon(Icons.Default.HelpCenter, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(12.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("${quiz.totalQuestions} Qs", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            }
                                         }
                                     }
                                 }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = Color(0xFF8DA0BC),
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
                     }
@@ -1049,26 +1507,36 @@ fun HomeScreen(
                 if (sponsors.isNotEmpty() && searchQuery.isEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(24.dp))
-                        Text("SUPPORTED BY OFFICIAL SPONSORS", fontSize = 11.sp, color = NDCGold, fontWeight = FontWeight.Bold)
+                        Text(
+                            "SUPPORTED BY OFFICIAL SPONSORS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NDCGold,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
                         Spacer(modifier = Modifier.height(10.dp))
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.padding(bottom = 20.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(sponsors) { sp ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .background(NDCCharcoal, RoundedCornerShape(20.dp))
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                Surface(
+                                    color = NDCCharcoal,
+                                    shape = RoundedCornerShape(24.dp),
+                                    border = BorderStroke(1.dp, NDCBorder.copy(alpha = 0.6f))
                                 ) {
-                                    AsyncImage(
-                                        model = sp.logoUrl,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp).clip(CircleShape)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(sp.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        AsyncImage(
+                                            model = sp.logoUrl,
+                                            contentDescription = sp.name,
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                            modifier = Modifier.size(24.dp).clip(CircleShape)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(sp.name, color = NDCOffWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                             }
                         }
@@ -1207,15 +1675,23 @@ fun QuizScreen(
         }
     }
 
-    // APP SWITCHING LOBBY DETECTION: pause tracker
+    // APP SWITCHING DETECTION: use ON_STOP (ignores incoming call overlays, notification shade, permission dialogs)
+    // and skip configuration changes (screen rotation).
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, isQuizCompleted, showSponsorScreen, activeQuiz) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                // User switched apps during an active quiz session (not completed and past sponsor screen)
-                if (!isQuizCompleted && !showSponsorScreen && activeQuiz != null) {
+            if (event == Lifecycle.Event.ON_STOP) {
+                val isConfigChange = activity?.isChangingConfigurations == true
+                if (!isConfigChange && !isQuizCompleted && !showSponsorScreen && activeQuiz != null) {
                     quizViewModel.detectAppSwitching()
-                    Toast.makeText(context, "Anti-Cheat Warning: App switching is restricted!", Toast.LENGTH_LONG).show()
+                    val currentWarnings = quizViewModel.cheatAttemptCount.value
+                    if (currentWarnings in 1..2) {
+                        Toast.makeText(
+                            context,
+                            "Warning $currentWarnings/3: Leaving the quiz will auto-submit on the 3rd attempt.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -1225,54 +1701,84 @@ fun QuizScreen(
         }
     }
 
-    // Auto navigate to outcome result
+    // Auto navigate to outcome result (persistent auto-submit reason is displayed on ResultsScreen)
     LaunchedEffect(isQuizCompleted) {
         if (isQuizCompleted) {
-            if (warnCount >= 3) {
-                Toast.makeText(context, "Quiz submitted automatically due to 3 app switches.", Toast.LENGTH_LONG).show()
-            }
             val correct = questions.count { selectedAnswers[it.id] == it.correctAnswer }
-            onNavigateToResults(correct, questions.size, ((activeQuiz?.timeLimitMinutes ?: 0) * 60 - timeLeft).toLong())
+            onNavigateToResults(
+                correct,
+                questions.size,
+                ((activeQuiz?.timeLimitMinutes ?: 0) * 60 - timeLeft).coerceAtLeast(0).toLong()
+            )
         }
     }
 
     Scaffold(
         topBar = {
-            Row(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .background(NDCCharcoal)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .statusBarsPadding()
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.White)
-                    }
-                    Text(if (showSponsorScreen) "BATTLE INVITATION" else "ACTIVE BATTLE", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-
-                if (!showSponsorScreen) {
-                    // Countdown Timer Design
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .background(if (timeLeft <= 30) NDCRed else NDCGreen, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Icon(Icons.Default.HourglassEmpty, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = NDCOffWhite)
+                        }
                         Spacer(modifier = Modifier.width(4.dp))
-                        val mins = timeLeft / 60
-                        val secs = timeLeft % 60
-                        Text(
-                            String.format("%02d:%02d", mins, secs),
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
+                        Column {
+                            Text(
+                                "NDC QUIZ APP",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NDCGold,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
+                            Text(
+                                if (showSponsorScreen) "Battle Invitation" else "Active Quiz",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = NDCOffWhite,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    if (!showSponsorScreen) {
+                        Surface(
+                            color = if (timeLeft <= 30) NDCRed.copy(alpha = 0.2f) else NDCGreen.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, if (timeLeft <= 30) NDCRed else NDCGreen),
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.HourglassEmpty,
+                                    contentDescription = "Time remaining",
+                                    tint = if (timeLeft <= 30) NDCRed else Color(0xFF4ADE80),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                val mins = timeLeft / 60
+                                val secs = timeLeft % 60
+                                Text(
+                                    String.format("%02d:%02d", mins, secs),
+                                    color = NDCOffWhite,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
                     }
                 }
+                HorizontalDivider(color = NDCBorder.copy(alpha = 0.6f), thickness = 1.dp)
             }
         },
         containerColor = NDCDarkBg
@@ -1405,37 +1911,56 @@ fun QuizScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .atmosphericBackdrop()
                     .padding(16.dp)
             ) {
                 // Anti cheating alert row
                 if (warnCount > 0) {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = NDCRed.copy(alpha = 0.15f)),
-                        border = BorderStroke(1.dp, NDCRed),
+                        colors = CardDefaults.cardColors(containerColor = NDCRed.copy(alpha = 0.16f)),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, NDCRed.copy(alpha = 0.8f)),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
                     ) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = NDCRed)
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Warning, contentDescription = "Security warning", tint = NDCRed)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("SECURITY WARNING ($warnCount/3): App switching flagged. Zero tolerance for auxiliary aids.", color = Color.White, fontSize = 11.sp)
+                            Text(
+                                "SECURITY WARNING ($warnCount/3): App switching flagged. Zero tolerance for auxiliary aids.",
+                                color = NDCOffWhite,
+                                fontSize = 11.5.sp
+                            )
                         }
                     }
                 }
 
                 // Progress Indicator
                 val progress = (currentIndex + 1).toFloat() / questions.size
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Question ${currentIndex + 1} of ${questions.size}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = NDCOffWhite,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "${(progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NDCGold,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 LinearProgressIndicator(
                     progress = { progress },
                     color = NDCGreen,
-                    trackColor = Color.Gray.copy(alpha = 0.3f),
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    "Question ${currentIndex + 1} of ${questions.size}",
-                    color = Color.LightGray,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                    trackColor = NDCSurfaceElevated,
+                    strokeCap = StrokeCap.Round,
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(6.dp))
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1443,19 +1968,20 @@ fun QuizScreen(
                 // Question Card
                 Card(
                     colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, NDCBorder.copy(alpha = 0.7f)),
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 ) {
                     Column(
                         modifier = Modifier
-                            .padding(16.dp)
+                            .padding(20.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
                         Text(
                             currentQuestion.questionText,
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = NDCOffWhite,
                             lineHeight = 26.sp
                         )
 
@@ -1467,13 +1993,13 @@ fun QuizScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(200.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(NDCDarkBg),
                                 contentScale = androidx.compose.ui.layout.ContentScale.Fit
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(22.dp))
 
                         // Options list
                         val options = listOf(
@@ -1489,27 +2015,43 @@ fun QuizScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 6.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) NDCGreen else NDCDarkBg)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSelected) NDCGreen.copy(alpha = 0.25f) else NDCSurfaceElevated.copy(alpha = 0.65f))
                                     .border(
-                                        1.dp,
-                                        if (isSelected) NDCGold else Color.Gray.copy(alpha = 0.5f),
-                                        RoundedCornerShape(8.dp)
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) NDCGold else NDCBorder.copy(alpha = 0.8f),
+                                        shape = RoundedCornerShape(14.dp)
                                     )
                                     .clickable { quizViewModel.selectAnswer(currentQuestion.id, code) }
-                                    .padding(14.dp),
+                                    .heightIn(min = 56.dp)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(24.dp)
-                                        .background(if (isSelected) NDCGold else Color.Gray, CircleShape),
+                                        .size(30.dp)
+                                        .background(if (isSelected) NDCGold else NDCCharcoal, CircleShape)
+                                        .border(
+                                            1.dp,
+                                            if (isSelected) NDCGold else NDCBorder,
+                                            CircleShape
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(code, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(
+                                        code,
+                                        color = if (isSelected) Color.Black else NDCOffWhite,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Text(text, color = Color.White, fontSize = 14.sp)
+                                Text(
+                                    text,
+                                    color = NDCOffWhite,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                )
                             }
                         }
                     }
@@ -1519,15 +2061,25 @@ fun QuizScreen(
 
                 // Bottom Nav Buttons
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    OutlinedButton(
                         onClick = { quizViewModel.previousQuestion() },
                         enabled = currentIndex > 0,
-                        colors = ButtonDefaults.buttonColors(containerColor = NDCCharcoal)
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, if (currentIndex > 0) NDCBorder else NDCBorder.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = NDCOffWhite,
+                            disabledContentColor = Color(0xFF64748B)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
                     ) {
-                        Text("PREVIOUS", color = Color.White)
+                        Text("PREVIOUS", fontWeight = FontWeight.SemiBold)
                     }
 
                     if (currentIndex == questions.size - 1) {
@@ -1538,16 +2090,24 @@ fun QuizScreen(
                                     userId = currentSessionUser?.id ?: ""
                                 )
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = NDCGold)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NDCGold),
+                            modifier = Modifier
+                                .weight(1.3f)
+                                .height(50.dp)
                         ) {
                             Text("SUBMIT QUIZ", color = Color.Black, fontWeight = FontWeight.Bold)
                         }
                     } else {
                         Button(
                             onClick = { quizViewModel.nextQuestion() },
-                            colors = ButtonDefaults.buttonColors(containerColor = NDCGreen)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
+                            modifier = Modifier
+                                .weight(1.3f)
+                                .height(50.dp)
                         ) {
-                            Text("NEXT", color = Color.White)
+                            Text("NEXT", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1568,23 +2128,29 @@ fun ResultsScreen(
     val activeQuiz by quizViewModel.activeQuiz.collectAsStateWithLifecycle()
     val questions by quizViewModel.quizQuestions.collectAsStateWithLifecycle()
     val selectedAnswers by quizViewModel.selectedAnswers.collectAsStateWithLifecycle()
+    val autoSubmitReason by quizViewModel.autoSubmitReason.collectAsStateWithLifecycle()
+    val syncError by quizViewModel.syncError.collectAsStateWithLifecycle()
 
-    val percentage = (score.toFloat() / total * 100).toInt()
+    val percentage = if (total > 0) ((score.toFloat() / total) * 100).toInt() else 0
 
     Scaffold(
         topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(NDCCharcoal)
+                    .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Text("BATTLE OUTCOME ANALYSIS", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(
+                    "QUIZ OUTCOME ANALYSIS",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
-        containerColor = NDCDarkBg
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -1594,13 +2160,83 @@ fun ResultsScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item {
+                if (!autoSubmitReason.isNullOrBlank()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = NDCRed.copy(alpha = 0.14f)),
+                        border = BorderStroke(1.5.dp, NDCRed),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp)
+                            .testTag("auto_submit_reason_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ReportProblem,
+                                contentDescription = "Automatic submission notice",
+                                tint = NDCRed,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "AUTOMATIC SUBMISSION NOTICE",
+                                    color = NDCRed,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = autoSubmitReason.orEmpty(),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 17.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!syncError.isNullOrBlank()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = NDCGold.copy(alpha = 0.16f)),
+                        border = BorderStroke(1.dp, NDCGold),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp)
+                            .testTag("results_sync_warning_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SyncProblem,
+                                contentDescription = "Sync warning",
+                                tint = NDCGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = syncError.orEmpty(),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 12.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
                 NDCLogo(size = 70)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    activeQuiz?.title ?: "NDC Quiz",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    activeQuiz?.title ?: "NDC Quiz App",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1621,8 +2257,8 @@ fun ResultsScreen(
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$percentage%", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("$score / $total Correct", fontSize = 13.sp, color = Color.LightGray)
+                        Text("$percentage%", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                        Text("$score / $total Correct", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -1633,16 +2269,16 @@ fun ResultsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    Card(colors = CardDefaults.cardColors(containerColor = NDCCharcoal)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("TIME USED", color = NDCGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("${timeUsedSeconds}s", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("${timeUsedSeconds}s", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Card(colors = CardDefaults.cardColors(containerColor = NDCCharcoal)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("RANK FLAG", color = NDCGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text(if (percentage >= 80) "GOLDEN EAGLE" else "PATRIOT", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(if (percentage >= 80) "GOLDEN EAGLE" else "PATRIOT", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1659,14 +2295,14 @@ fun ResultsScreen(
                 val isCorrect = userAns == correctAns
 
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, if (isCorrect) NDCGreen else NDCRed),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 6.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text(qn.questionText, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(qn.questionText, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         if (qn.imageUrl.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             androidx.compose.foundation.Image(
@@ -1676,7 +2312,7 @@ fun ResultsScreen(
                                     .fillMaxWidth()
                                     .height(140.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(NDCDarkBg),
+                                    .background(MaterialTheme.colorScheme.background),
                                 contentScale = androidx.compose.ui.layout.ContentScale.Fit
                             )
                         }
@@ -1688,7 +2324,7 @@ fun ResultsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             "Debrief: ${qn.explanation}",
-                            color = Color.LightGray,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             lineHeight = 18.sp
                         )
@@ -1724,21 +2360,53 @@ fun LeaderboardScreen(
 
     Scaffold(
         topBar = {
-            Row(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .background(NDCCharcoal)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .statusBarsPadding()
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.White)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = NDCOffWhite)
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Column {
+                            Text(
+                                "NDC QUIZ APP",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NDCGold,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
+                            Text(
+                                "Leaderboard",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = NDCOffWhite,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
-                    Text("NDC QUIZ LEADERBOARD", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Surface(
+                        color = NDCGold.copy(alpha = 0.14f),
+                        shape = CircleShape,
+                        modifier = Modifier.padding(end = 6.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Leaderboard,
+                            contentDescription = "Leaderboard",
+                            tint = NDCGold,
+                            modifier = Modifier.padding(8.dp).size(20.dp)
+                        )
+                    }
                 }
-                Icon(Icons.Default.Leaderboard, contentDescription = null, tint = NDCGold)
+                HorizontalDivider(color = NDCBorder.copy(alpha = 0.6f), thickness = 1.dp)
             }
         },
         containerColor = NDCDarkBg
@@ -1747,162 +2415,222 @@ fun LeaderboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .atmosphericBackdrop()
         ) {
-            // Period selector tabs
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(NDCCharcoal)
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                val periods = listOf("Global", "Weekly", "Monthly")
-                periods.forEach { p ->
-                    val isSelected = filterPeriod == p
-                    Button(
-                        onClick = { filterPeriod = p },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isSelected) NDCGreen else Color.Transparent
-                        )
-                    ) {
-                        Text(p, color = if (isSelected) Color.White else Color.Gray, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            // Category filter chips
+            // Period selector segmented pill bar
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(NDCCharcoal)
-                    .padding(bottom = 12.dp)
+                    .background(NDCCharcoal.copy(alpha = 0.85f))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
+                Surface(
+                    color = NDCDarkBg,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, NDCBorder.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val periods = listOf("Global", "Weekly", "Monthly")
+                        periods.forEach { p ->
+                            val isSelected = filterPeriod == p
+                            Surface(
+                                color = if (isSelected) NDCGreen else Color.Transparent,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { filterPeriod = p }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                                    Text(
+                                        p,
+                                        color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 Text(
                     text = "FILTER BY CATEGORY",
+                    style = MaterialTheme.typography.labelSmall,
                     color = NDCGold,
-                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
 
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // All categories option
                     item {
                         val isSelected = selectedCategoryId == null
-                        Box(
+                        Surface(
+                            color = if (isSelected) NDCGreen else NDCSurfaceElevated,
+                            shape = RoundedCornerShape(24.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) NDCGold else NDCBorder.copy(alpha = 0.7f)
+                            ),
                             modifier = Modifier
-                                .background(
-                                    if (isSelected) NDCGreen else NDCDarkBg,
-                                    RoundedCornerShape(32.dp)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isSelected) NDCGold else Color.Gray.copy(alpha = 0.3f),
-                                    RoundedCornerShape(32.dp)
-                                )
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(24.dp))
                                 .clickable { selectedCategoryId = null }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = "ALL CATEGORIES",
-                                style = androidx.compose.ui.text.TextStyle(
-                                    color = if (isSelected) Color.White else Color.LightGray,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                color = if (isSelected) Color.White else Color(0xFFCBD5E1),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
                             )
                         }
                     }
 
-                    // Specific categories dynamically
                     items(categories) { cat ->
                         val isSelected = selectedCategoryId == cat.id
-                        Box(
+                        Surface(
+                            color = if (isSelected) NDCGreen else NDCSurfaceElevated,
+                            shape = RoundedCornerShape(24.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) NDCGold else NDCBorder.copy(alpha = 0.7f)
+                            ),
                             modifier = Modifier
-                                .background(
-                                    if (isSelected) NDCGreen else NDCDarkBg,
-                                    RoundedCornerShape(32.dp)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isSelected) NDCGold else Color.Gray.copy(alpha = 0.3f),
-                                    RoundedCornerShape(32.dp)
-                                )
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(24.dp))
                                 .clickable { selectedCategoryId = cat.id }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = cat.categoryName.uppercase(),
-                                style = androidx.compose.ui.text.TextStyle(
-                                    color = if (isSelected) Color.White else Color.LightGray,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                color = if (isSelected) Color.White else Color(0xFFCBD5E1),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
                             )
                         }
                     }
                 }
             }
+
+            HorizontalDivider(color = NDCBorder.copy(alpha = 0.5f), thickness = 1.dp)
 
             // Entries List
             if (leaderboardEntries.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Diversity3, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(64.dp))
+                        Icon(Icons.Default.Diversity3, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(64.dp))
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("No participants recorded for $filterPeriod.", color = Color.Gray, fontSize = 14.sp)
+                        Text(
+                            "No participants recorded for $filterPeriod.",
+                            color = Color(0xFF94A3B8),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     itemsIndexed(leaderboardEntries) { index, entry ->
-                        val isSelf = index == 0 // Styling first entry beautifully
+                        val rankAccent = when (index) {
+                            0 -> NDCGold
+                            1 -> Color(0xFFCBD5E1)
+                            2 -> Color(0xFFD97706)
+                            else -> null
+                        }
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = if (index < 3) NDCGreen.copy(alpha = 0.15f) else NDCCharcoal
+                                containerColor = if (index < 3) NDCGreen.copy(alpha = 0.16f) else NDCCharcoal
                             ),
-                            border = if (index < 3) BorderStroke(1.dp, NDCGold) else null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 5.dp)
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(
+                                width = if (index < 3) 1.2.dp else 1.dp,
+                                color = rankAccent?.copy(alpha = 0.85f) ?: Color.White.copy(alpha = 0.07f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    // Rank
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(32.dp)
+                                            .size(36.dp)
                                             .background(
-                                                color = when (index) {
-                                                    0 -> NDCGold
-                                                    1 -> Color.LightGray
-                                                    2 -> Color(0xFFCD7F32) // Bronze
-                                                    else -> Color.DarkGray
-                                                },
+                                                color = rankAccent ?: NDCSurfaceElevated,
                                                 shape = CircleShape
+                                            )
+                                            .border(
+                                                1.dp,
+                                                rankAccent ?: NDCBorder,
+                                                CircleShape
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text("${index + 1}", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(
+                                            "${index + 1}",
+                                            color = if (index < 3) Color.Black else NDCOffWhite,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
                                     }
-                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Spacer(modifier = Modifier.width(14.dp))
                                     Column {
-                                        Text(entry.userFullName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                        Text("${entry.region} • ${entry.constituency}", color = Color.LightGray, fontSize = 11.sp)
+                                        Text(
+                                            entry.userFullName,
+                                            color = NDCOffWhite,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            "${entry.region} • ${entry.constituency}",
+                                            color = Color(0xFF94A3B8),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
 
+                                Spacer(modifier = Modifier.width(8.dp))
+
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text("${entry.score} Pts", color = NDCGold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    Text("${entry.completionTimeSeconds}s", color = Color.LightGray, fontSize = 11.sp)
+                                    Text(
+                                        "${entry.score} Pts",
+                                        color = NDCGold,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "${entry.completionTimeSeconds}s",
+                                        color = Color(0xFF94A3B8),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                 }
                             }
                         }
@@ -2201,423 +2929,7 @@ fun ProfileScreen(
     }
 }
 
-fun exportUsersToPdf(context: android.content.Context, usersToExport: List<UserEntity>) {
-    try {
-        val pdfDocument = PdfDocument()
-        
-        val usersPerPage = 15
-        val totalPages = if (usersToExport.isEmpty()) 1 else ((usersToExport.size - 1) / usersPerPage) + 1
-        
-        val paintText = Paint().apply {
-            color = AndroidColor.BLACK
-            textSize = 10f
-            isAntiAlias = true
-        }
-        
-        val paintTitle = Paint().apply {
-            color = AndroidColor.rgb(0, 122, 51) // NDCGreen
-            textSize = 16f
-            isFakeBoldText = true
-            isAntiAlias = true
-        }
-        
-        val paintHeader = Paint().apply {
-            color = AndroidColor.DKGRAY
-            textSize = 10f
-            isFakeBoldText = true
-            isAntiAlias = true
-        }
-
-        val paintSub = Paint().apply {
-            color = AndroidColor.rgb(234, 179, 8) // NDCGold
-            textSize = 9f
-            isFakeBoldText = true
-            isAntiAlias = true
-        }
-
-        val paintLine = Paint().apply {
-            color = AndroidColor.LTGRAY
-            strokeWidth = 1f
-            style = Paint.Style.STROKE
-        }
-
-        for (p in 0 until totalPages) {
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, p + 1).create() // standard A4
-            val page = pdfDocument.startPage(pageInfo)
-            val canvas = page.canvas
-            
-            var yOffset = 40f
-            if (p == 0) {
-                canvas.drawText("NATIONAL DEMOCRATIC CONGRESS - USER CADRE REPORT", 40f, yOffset, paintTitle)
-                yOffset += 18f
-                canvas.drawText("Generated: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())}", 40f, yOffset, paintText)
-                yOffset += 12f
-                canvas.drawText("Total Count: ${usersToExport.size} users listed", 40f, yOffset, paintText)
-                yOffset += 24f
-            } else {
-                canvas.drawText("USER CADRE REPORT (Page ${p + 1} of $totalPages)", 40f, yOffset, paintSub)
-                yOffset += 20f
-            }
-            
-            // Draw table columns header
-            canvas.drawText("NAME / CONTACT DETAILS", 40f, yOffset, paintHeader)
-            canvas.drawText("ROLE", 240f, yOffset, paintHeader)
-            canvas.drawText("STATUS", 310f, yOffset, paintHeader)
-            canvas.drawText("REGION & CONSTITUENCY", 380f, yOffset, paintHeader)
-            
-            yOffset += 6f
-            canvas.drawLine(40f, yOffset, 555f, yOffset, paintLine)
-            yOffset += 16f
-            
-            val startIdx = p * usersPerPage
-            val endIdx = minOf(startIdx + usersPerPage, usersToExport.size)
-            
-            if (usersToExport.isEmpty()) {
-                canvas.drawText("No users available to display.", 40f, yOffset, paintText)
-            } else {
-                for (i in startIdx until endIdx) {
-                    val u = usersToExport[i]
-                    
-                    // Name
-                    paintText.isFakeBoldText = true
-                    paintText.textSize = 10f
-                    canvas.drawText(u.fullName, 40f, yOffset, paintText)
-                    
-                    // Email & Phone
-                    paintText.isFakeBoldText = false
-                    paintText.textSize = 8f
-                    canvas.drawText("${u.phoneNumber} • ${u.email}", 40f, yOffset + 11f, paintText)
-                    
-                    // Role
-                    paintText.textSize = 9f
-                    canvas.drawText(u.role, 240f, yOffset + 4f, paintText)
-                    
-                    // Status
-                    canvas.drawText(u.status, 310f, yOffset + 4f, paintText)
-                    
-                    // Region / Constituency
-                    canvas.drawText("${u.region} / ${u.constituency}", 380f, yOffset + 4f, paintText)
-                    
-                    yOffset += 24f
-                    canvas.drawLine(40f, yOffset, 555f, yOffset, paintLine)
-                    yOffset += 16f
-                }
-            }
-            
-            // Draw page number footer
-            paintText.isFakeBoldText = false
-            paintText.textSize = 8f
-            canvas.drawText("Page ${p + 1} of $totalPages", 40f, 810f, paintText)
-            
-            pdfDocument.finishPage(page)
-        }
-        
-        val fileName = "User_Cadre_Export_${System.currentTimeMillis()}.pdf"
-        val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        val file = File(downloadDir, fileName)
-        
-        pdfDocument.writeTo(FileOutputStream(file))
-        pdfDocument.close()
-        
-        Toast.makeText(context, "PDF saved to Downloads folder!", Toast.LENGTH_LONG).show()
-        
-        // Share via Intent
-        try {
-            val authority = "com.example.fileprovider"
-            val uri = FileProvider.getUriForFile(context, authority, file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/pdf"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(intent, "Share User Cadre PDF Report"))
-        } catch (ex: Exception) {
-            ex.printStackTrace()
-            Toast.makeText(context, "Location: ${file.absolutePath}", Toast.LENGTH_LONG).show()
-        }
-    } catch (e: Exception) {
-        e.printStackTrace()
-        Toast.makeText(context, "Failed to export PDF: ${e.message}", Toast.LENGTH_SHORT).show()
-    }
-}
-
-fun exportLeaderboardToPdf(
-    context: android.content.Context,
-    leaderboardToExport: List<LeaderboardEntity>,
-    quizzes: List<QuizEntity>,
-    categories: List<CategoryEntity>,
-    filterQuizId: String?,
-    filterCategoryId: String?,
-    filterRegion: String,
-    filterPeriod: String
-) {
-    try {
-        val pdfDocument = PdfDocument()
-        
-        val itemsPerPage = 15
-        val totalPages = if (leaderboardToExport.isEmpty()) 1 else ((leaderboardToExport.size - 1) / itemsPerPage) + 1
-        
-        val paintText = Paint().apply {
-            color = AndroidColor.BLACK
-            textSize = 9f
-            isAntiAlias = true
-        }
-        
-        val paintTitle = Paint().apply {
-            color = AndroidColor.rgb(0, 122, 51) // NDCGreen
-            textSize = 15f
-            isFakeBoldText = true
-            isAntiAlias = true
-        }
-        
-        val paintHeader = Paint().apply {
-            color = AndroidColor.DKGRAY
-            textSize = 10f
-            isFakeBoldText = true
-            isAntiAlias = true
-        }
-
-        val paintSub = Paint().apply {
-            color = AndroidColor.rgb(234, 179, 8) // NDCGold
-            textSize = 9f
-            isFakeBoldText = true
-            isAntiAlias = true
-        }
-
-        val paintLine = Paint().apply {
-            color = AndroidColor.LTGRAY
-            strokeWidth = 1f
-            style = Paint.Style.STROKE
-        }
-
-        val activeQuiz = quizzes.find { it.id == filterQuizId }?.title ?: "All Quizzes"
-        val activeCategory = categories.find { it.id == filterCategoryId }?.categoryName ?: "All Categories"
-
-        for (p in 0 until totalPages) {
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, p + 1).create() // standard A4
-            val page = pdfDocument.startPage(pageInfo)
-            val canvas = page.canvas
-            
-            var yOffset = 40f
-            if (p == 0) {
-                // Top Header Banner
-                canvas.drawText("NATIONAL DEMOCRATIC CONGRESS - E-LEARNING PORTAL", 40f, yOffset, paintTitle)
-                yOffset += 18f
-                canvas.drawText("OFFICIAL LEADERBOARD & INDIVIDUAL PERFORMANCE AUDIT", 40f, yOffset, paintSub)
-                yOffset += 18f
-                
-                // Active configuration text
-                paintText.textSize = 8.5f
-                paintText.color = AndroidColor.GRAY
-                canvas.drawText("Generated: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}", 40f, yOffset, paintText)
-                yOffset += 12f
-                canvas.drawText("Filters Applied: Quiz ($activeQuiz) | Category ($activeCategory) | Region ($filterRegion) | Timeframe ($filterPeriod)", 40f, yOffset, paintText)
-                yOffset += 12f
-                canvas.drawText("Total Qualified Records: ${leaderboardToExport.size} entries", 40f, yOffset, paintText)
-                yOffset += 24f
-            } else {
-                canvas.drawText("OFFICIAL LEADERBOARD REPORT (Page ${p + 1} of $totalPages)", 40f, yOffset, paintSub)
-                yOffset += 20f
-            }
-            
-            // Draw table columns header
-            paintHeader.textSize = 9f
-            canvas.drawText("RK", 40f, yOffset, paintHeader)
-            canvas.drawText("CANDIDATE / LOCATION", 80f, yOffset, paintHeader)
-            canvas.drawText("SCORE", 350f, yOffset, paintHeader)
-            canvas.drawText("TIME", 410f, yOffset, paintHeader)
-            canvas.drawText("EXAMINATION MODULE", 460f, yOffset, paintHeader)
-            
-            yOffset += 6f
-            canvas.drawLine(40f, yOffset, 555f, yOffset, paintLine)
-            yOffset += 16f
-            
-            val startIdx = p * itemsPerPage
-            val endIdx = minOf(startIdx + itemsPerPage, leaderboardToExport.size)
-            
-            if (leaderboardToExport.isEmpty()) {
-                paintText.color = AndroidColor.BLACK
-                paintText.textSize = 10f
-                canvas.drawText("No leaderboard records available for this filter configuration.", 40f, yOffset, paintText)
-            } else {
-                for (i in startIdx until endIdx) {
-                    val entry = leaderboardToExport[i]
-                    val rankNum = i + 1
-                    
-                    // Rank Badge / Number
-                    paintText.isFakeBoldText = true
-                    paintText.textSize = 10f
-                    paintText.color = when (rankNum) {
-                        1 -> AndroidColor.rgb(204, 153, 0) // Gold
-                        2 -> AndroidColor.rgb(120, 120, 120) // Silver
-                        3 -> AndroidColor.rgb(180, 110, 50) // Bronze
-                        else -> AndroidColor.BLACK
-                    }
-                    canvas.drawText("#$rankNum", 40f, yOffset + 4f, paintText)
-                    
-                    // Name
-                    paintText.isFakeBoldText = true
-                    paintText.textSize = 9.5f
-                    paintText.color = AndroidColor.BLACK
-                    canvas.drawText(entry.userFullName, 80f, yOffset, paintText)
-                    
-                    // Location: Region & Constituency
-                    paintText.isFakeBoldText = false
-                    paintText.textSize = 8f
-                    paintText.color = AndroidColor.GRAY
-                    canvas.drawText("${entry.region} • ${entry.constituency}", 80f, yOffset + 11f, paintText)
-                    
-                    // Score
-                    paintText.isFakeBoldText = true
-                    paintText.textSize = 10f
-                    paintText.color = AndroidColor.rgb(0, 122, 51) // green for scores
-                    canvas.drawText("${entry.score} pts", 350f, yOffset + 4f, paintText)
-                    
-                    // Time used
-                    paintText.isFakeBoldText = false
-                    paintText.textSize = 9f
-                    paintText.color = AndroidColor.BLACK
-                    canvas.drawText("${entry.completionTimeSeconds}s", 410f, yOffset + 4f, paintText)
-                    
-                    // Quiz title / category
-                    paintText.textSize = 8f
-                    paintText.color = AndroidColor.BLACK
-                    val entryQuizTitle = quizzes.find { it.id == entry.quizId }?.title ?: "Module"
-                    val itemDisplay = if (entryQuizTitle.length > 20) entryQuizTitle.take(17) + "..." else entryQuizTitle
-                    canvas.drawText(itemDisplay, 460f, yOffset + 4f, paintText)
-                    
-                    yOffset += 24f
-                    paintLine.color = AndroidColor.rgb(240, 240, 240) // lighter grey for row dividers
-                    canvas.drawLine(40f, yOffset, 555f, yOffset, paintLine)
-                    yOffset += 14f
-                }
-            }
-            
-            // Draw page number & disclaimer footer
-            paintText.isFakeBoldText = false
-            paintText.color = AndroidColor.GRAY
-            paintText.textSize = 8f
-            canvas.drawText("Page ${p + 1} of $totalPages | Confidential Administrative Record", 40f, 810f, paintText)
-            
-            pdfDocument.finishPage(page)
-        }
-        
-        val fileName = "NDC_Leaderboard_Export_${System.currentTimeMillis()}.pdf"
-        val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        val file = File(downloadDir, fileName)
-        
-        pdfDocument.writeTo(FileOutputStream(file))
-        pdfDocument.close()
-        
-        Toast.makeText(context, "PDF saved to Downloads folder!", Toast.LENGTH_LONG).show()
-        
-        // Share via Intent
-        try {
-            val authority = "com.example.fileprovider"
-            val uri = FileProvider.getUriForFile(context, authority, file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/pdf"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(intent, "Share Leaderboard Report"))
-        } catch (ex: Exception) {
-            ex.printStackTrace()
-            Toast.makeText(context, "Location: ${file.absolutePath}", Toast.LENGTH_LONG).show()
-        }
-    } catch (e: Exception) {
-        e.printStackTrace()
-        Toast.makeText(context, "Failed to export PDF: ${e.message}", Toast.LENGTH_SHORT).show()
-    }
-}
-
-// 11. RESPONSIVE WEB-INSPIRED ADMIN PORTAL inside App
-
-fun exportAuditLogsToPdf(
-    context: android.content.Context,
-    logsToExport: List<AuditLogEntity>
-) {
-    try {
-        val pdfDocument = PdfDocument()
-        
-        val itemsPerPage = 20
-        val totalPages = if (logsToExport.isEmpty()) 1 else ((logsToExport.size - 1) / itemsPerPage) + 1
-        
-        val paintText = Paint().apply {
-            color = AndroidColor.BLACK
-            textSize = 9f
-            isAntiAlias = true
-        }
-        
-        val paintTitle = Paint().apply {
-            color = AndroidColor.rgb(0, 122, 51) // NDCGreen
-            textSize = 15f
-            isFakeBoldText = true
-            isAntiAlias = true
-        }
-        
-        val paintHeader = Paint().apply {
-            color = AndroidColor.DKGRAY
-            textSize = 10f
-            isFakeBoldText = true
-            isAntiAlias = true
-        }
-
-        val paintLine = Paint().apply {
-            color = AndroidColor.LTGRAY
-            strokeWidth = 1f
-            style = Paint.Style.STROKE
-        }
-
-        for (p in 0 until totalPages) {
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, p + 1).create() // standard A4
-            val page = pdfDocument.startPage(pageInfo)
-            val canvas = page.canvas
-            
-            var yOffset = 40f
-            
-            if (p == 0) {
-                canvas.drawText("AUDIT LOG REPORT", 40f, yOffset, paintTitle)
-                yOffset += 20f
-                canvas.drawText("Generated: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(java.util.Date())}", 40f, yOffset, paintText)
-                yOffset += 20f
-            }
-            
-            // Header
-            canvas.drawText("ACTION", 40f, yOffset, paintHeader)
-            canvas.drawText("TARGET", 150f, yOffset, paintHeader)
-            canvas.drawText("ADMIN", 400f, yOffset, paintHeader)
-            canvas.drawText("DATE", 480f, yOffset, paintHeader)
-            yOffset += 5f
-            canvas.drawLine(40f, yOffset, 555f, yOffset, paintLine)
-            yOffset += 15f
-            
-            val startIdx = p * itemsPerPage
-            val endIdx = minOf(startIdx + itemsPerPage, logsToExport.size)
-            
-            for (i in startIdx until endIdx) {
-                val log = logsToExport[i]
-                canvas.drawText(log.action, 40f, yOffset, paintText)
-                canvas.drawText(log.target, 150f, yOffset, paintText)
-                canvas.drawText(log.adminName, 400f, yOffset, paintText)
-                canvas.drawText(java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date(log.timestamp)), 480f, yOffset, paintText)
-                yOffset += 20f
-            }
-            pdfDocument.finishPage(page)
-        }
-        
-        val fileName = "Audit_Logs_${System.currentTimeMillis()}.pdf"
-        val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        val file = File(downloadDir, fileName)
-        
-        pdfDocument.writeTo(FileOutputStream(file))
-        pdfDocument.close()
-        
-        Toast.makeText(context, "Audit logs saved to Downloads!", Toast.LENGTH_LONG).show()
-    } catch (e: Exception) {
-        Toast.makeText(context, "Failed to export PDF: ${e.message}", Toast.LENGTH_SHORT).show()
-    }
-}
+// PDF export utilities moved to com.example.ui.util.PdfExportUtils
 
 @Composable
 fun AdminDashboardScreen(
@@ -2625,12 +2937,17 @@ fun AdminDashboardScreen(
     quizViewModel: QuizViewModel,
     onBack: () -> Unit
 ) {
+    val currentAdmin by authViewModel.currentUser.collectAsStateWithLifecycle()
     val users by quizViewModel.allUsers.collectAsStateWithLifecycle()
     val categories by quizViewModel.categories.collectAsStateWithLifecycle()
     val quizzes by quizViewModel.quizzes.collectAsStateWithLifecycle()
     val sponsors by quizViewModel.sponsors.collectAsStateWithLifecycle()
     val announcements by quizViewModel.announcements.collectAsStateWithLifecycle()
     val auditLogs by quizViewModel.auditLogs.collectAsStateWithLifecycle()
+    var resetTargetUser by remember { mutableStateOf<UserEntity?>(null) }
+    var tempPasswordInput by remember { mutableStateOf("") }
+    var tempPasswordVisible by remember { mutableStateOf(false) }
+    var isResettingUserPassword by remember { mutableStateOf(false) }
 
     var activeAdminTab by remember { mutableStateOf("Analytics") } // Analytics, Quizzes, Users, Sponsors & Categories, Audit
 
@@ -2731,6 +3048,7 @@ fun AdminDashboardScreen(
     var manualQnExplanation by remember { mutableStateOf("") }
     var manualQnImageUrl by remember { mutableStateOf("") }
     var editingQuestionId by remember { mutableStateOf<String?>(null) }
+    var selectQuizDropdownExpanded by remember { mutableStateOf(false) }
 
     // Broadcast system overlay variables
     var broadcastTitle by remember { mutableStateOf("") }
@@ -3989,7 +4307,10 @@ fun AdminDashboardScreen(
                                                     timeLimit = addQuizMinutes.toIntOrNull() ?: 5,
                                                     totalQuests = addQuizQnNum.toIntOrNull() ?: 5,
                                                     sponsorId = addQuizSelectedSponsorId,
-                                                    maxAttempts = addQuizMaxAttempts.toIntOrNull() ?: 1
+                                                    maxAttempts = addQuizMaxAttempts.toIntOrNull() ?: 1,
+                                                    onCreated = { newQuiz ->
+                                                        selectedQuizIdForQuestions = newQuiz.id
+                                                    }
                                                 )
                                                 addQuizTitle = ""
                                                 addQuizDesc = ""
@@ -4002,7 +4323,7 @@ fun AdminDashboardScreen(
                                                 addQuizQnNum = "5"
                                                 addQuizMaxAttempts = "1"
                                                 addQuizAccessCode = ""
-                                                Toast.makeText(context, "League Quiz Registered Securely", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, "Quiz Module Established! Proceed to add questions below.", Toast.LENGTH_LONG).show()
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
@@ -4011,7 +4332,7 @@ fun AdminDashboardScreen(
                                     ) {
                                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("ESTABLISH BATTLE MODULE", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 12.sp)
+                                        Text("ESTABLISH BATTLE MODULE & PROCEED TO QUESTIONS", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 12.sp)
                                     }
 
                                 }
@@ -4031,12 +4352,58 @@ fun AdminDashboardScreen(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                     border = BorderStroke(1.dp, Color.Gray.copy(alpha = 0.5f))
                                 ) {
-                                    Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(Icons.Default.HelpOutline, contentDescription = null, tint = NDCGold, modifier = Modifier.size(32.dp))
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text("No Battle Module Selected For Questions", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp)
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text("Please click the \"Manage\" icon (the wrench/build) next to any quiz in the \"CURRENT REGISTERED BATTLES\" list below to manually add, edit, or import questions.", color = Color.LightGray, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    Column(modifier = Modifier.padding(16.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Default.HelpOutline, contentDescription = null, tint = NDCGold, modifier = Modifier.size(20.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("SELECT A BATTLE MODULE TO MANAGE QUESTIONS", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp)
+                                        }
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text("Select an existing module below or establish a new quiz module above to add, edit, or import questions:", color = Color.LightGray, fontSize = 11.sp)
+                                        Spacer(modifier = Modifier.height(12.dp))
+
+                                        if (quizzes.isEmpty()) {
+                                            Text("No quiz modules established yet. Create one above to get started!", color = Color.Gray, fontSize = 11.sp)
+                                        } else {
+                                            Box(modifier = Modifier.fillMaxWidth()) {
+                                                OutlinedButton(
+                                                    onClick = { selectQuizDropdownExpanded = true },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                                    border = BorderStroke(1.dp, NDCGold),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text("Select Quiz Module to Add/Manage Questions...", color = Color.White, fontSize = 12.sp)
+                                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = NDCGold)
+                                                    }
+                                                }
+                                                DropdownMenu(
+                                                    expanded = selectQuizDropdownExpanded,
+                                                    onDismissRequest = { selectQuizDropdownExpanded = false },
+                                                    modifier = Modifier.background(NDCCharcoal).fillMaxWidth(0.9f)
+                                                ) {
+                                                    quizzes.forEach { qz ->
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Column {
+                                                                    Text(qz.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                                    Text("${qz.totalQuestions} target questions • ${qz.timeLimitMinutes} mins", color = Color.Gray, fontSize = 10.sp)
+                                                                }
+                                                            },
+                                                            onClick = {
+                                                                selectedQuizIdForQuestions = qz.id
+                                                                selectQuizDropdownExpanded = false
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             } else {
@@ -4056,22 +4423,66 @@ fun AdminDashboardScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Column(modifier = Modifier.weight(1f)) {
-                                                    Text("ACTIVE MODULE TARGET:", color = NDCGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Surface(
+                                                            color = NDCGreen,
+                                                            shape = RoundedCornerShape(4.dp),
+                                                            modifier = Modifier.padding(end = 6.dp)
+                                                        ) {
+                                                            Text("STEP 2", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                                        }
+                                                        Text("ACTIVE MODULE TARGET:", color = NDCGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                    Spacer(modifier = Modifier.height(2.dp))
                                                     Text(targetQuizSelected.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                                 }
-                                                IconButton(onClick = {
-                                                    selectedQuizIdForQuestions = null
-                                                    editingQuestionId = null
-                                                    manualQnText = ""
-                                                    manualQnOptA = ""
-                                                    manualQnOptB = ""
-                                                    manualQnOptC = ""
-                                                    manualQnOptD = ""
-                                                    manualQnCorrectAnswer = "A"
-                                                    manualQnExplanation = ""
-                                                    manualQnImageUrl = ""
-                                                }) {
-                                                    Icon(Icons.Default.Close, contentDescription = "Deselect", tint = NDCRed)
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    OutlinedButton(
+                                                        onClick = { selectQuizDropdownExpanded = true },
+                                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = NDCGold),
+                                                        border = BorderStroke(1.dp, NDCGold),
+                                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                        modifier = Modifier.height(32.dp)
+                                                    ) {
+                                                        Text("Switch Quiz", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    IconButton(onClick = {
+                                                        selectedQuizIdForQuestions = null
+                                                        editingQuestionId = null
+                                                        manualQnText = ""
+                                                        manualQnOptA = ""
+                                                        manualQnOptB = ""
+                                                        manualQnOptC = ""
+                                                        manualQnOptD = ""
+                                                        manualQnCorrectAnswer = "A"
+                                                        manualQnExplanation = ""
+                                                        manualQnImageUrl = ""
+                                                    }) {
+                                                        Icon(Icons.Default.Close, contentDescription = "Deselect", tint = NDCRed)
+                                                    }
+                                                }
+                                            }
+                                            Box(modifier = Modifier.fillMaxWidth()) {
+                                                DropdownMenu(
+                                                    expanded = selectQuizDropdownExpanded,
+                                                    onDismissRequest = { selectQuizDropdownExpanded = false },
+                                                    modifier = Modifier.background(NDCCharcoal).fillMaxWidth(0.9f)
+                                                ) {
+                                                    quizzes.forEach { qz ->
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Column {
+                                                                    Text(qz.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                                    Text("${qz.totalQuestions} target questions • ${qz.timeLimitMinutes} mins", color = Color.Gray, fontSize = 10.sp)
+                                                                }
+                                                            },
+                                                            onClick = {
+                                                                selectedQuizIdForQuestions = qz.id
+                                                                selectQuizDropdownExpanded = false
+                                                            }
+                                                        )
+                                                    }
                                                 }
                                             }
 
@@ -4348,7 +4759,11 @@ fun AdminDashboardScreen(
                                                         csvText = ""
                                                         Toast.makeText(context, "Batch uploaded to secure datastore", Toast.LENGTH_SHORT).show()
                                                     },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = NDCGold)
+                                                    enabled = cvsErr == null && cvsPreview.isNotEmpty(),
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = NDCGold,
+                                                        disabledContainerColor = Color.Gray
+                                                    )
                                                 ) {
                                                     Text("COMMIT CSV LOAD")
                                                 }
@@ -4740,6 +5155,7 @@ fun AdminDashboardScreen(
                                             exportLeaderboardToPdf(
                                                 context = context,
                                                 leaderboardToExport = filteredEntities,
+                                                users = users,
                                                 quizzes = quizzes,
                                                 categories = categories,
                                                 filterQuizId = adminLeaderboardSelectedQuizId,
@@ -5637,6 +6053,19 @@ fun AdminDashboardScreen(
                                             }
 
                                             Row {
+                                                // Super Admin temporary password reset button
+                                                if (currentAdmin?.role == "Super Admin") {
+                                                    IconButton(
+                                                        onClick = {
+                                                            tempPasswordInput = ""
+                                                            tempPasswordVisible = false
+                                                            resetTargetUser = u
+                                                        },
+                                                        modifier = Modifier.testTag("admin_reset_password_${u.id}")
+                                                    ) {
+                                                        Icon(Icons.Default.LockReset, contentDescription = "Reset password", tint = Color(0xFF93C5FD))
+                                                    }
+                                                }
                                                 // Promotion button toggle
                                                 IconButton(onClick = {
                                                     val nextRole = if (u.role == "Admin" || u.role == "Super Admin") "User" else "Admin"
@@ -5664,6 +6093,93 @@ fun AdminDashboardScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        if (resetTargetUser != null) {
+                            item {
+                                val target = resetTargetUser!!
+                                AlertDialog(
+                                    onDismissRequest = {
+                                        if (!isResettingUserPassword) resetTargetUser = null
+                                    },
+                                    containerColor = NDCCharcoal,
+                                    title = {
+                                        Text("Reset Password", color = Color.White, fontWeight = FontWeight.Bold)
+                                    },
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Text(
+                                                text = "Set a temporary password for ${target.fullName}. It will be securely hashed before saving.",
+                                                color = Color.LightGray,
+                                                fontSize = 13.sp
+                                            )
+                                            TextField(
+                                                value = tempPasswordInput,
+                                                onValueChange = { tempPasswordInput = it },
+                                                label = { Text("New Temporary Password (min 6 chars)") },
+                                                singleLine = true,
+                                                enabled = !isResettingUserPassword,
+                                                visualTransformation = if (tempPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                                trailingIcon = {
+                                                    IconButton(onClick = { tempPasswordVisible = !tempPasswordVisible }) {
+                                                        Icon(
+                                                            imageVector = if (tempPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                                            contentDescription = if (tempPasswordVisible) "Hide password" else "Show password"
+                                                        )
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("admin_temp_password_input"),
+                                                colors = TextFieldDefaults.colors(
+                                                    focusedContainerColor = NDCDarkBg,
+                                                    unfocusedContainerColor = NDCDarkBg,
+                                                    focusedTextColor = Color.White,
+                                                    unfocusedTextColor = Color.White
+                                                )
+                                            )
+                                        }
+                                    },
+                                    confirmButton = {
+                                        Button(
+                                            onClick = {
+                                                val trimmed = tempPasswordInput.trim()
+                                                if (trimmed.length < 6) {
+                                                    Toast.makeText(context, "Password must be at least 6 characters.", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    isResettingUserPassword = true
+                                                    quizViewModel.adminResetUserPassword(target.id, trimmed) { result ->
+                                                        isResettingUserPassword = false
+                                                        result.fold(
+                                                            onSuccess = {
+                                                                Toast.makeText(context, "Temporary password saved for ${target.fullName}.", Toast.LENGTH_SHORT).show()
+                                                                tempPasswordInput = ""
+                                                                resetTargetUser = null
+                                                            },
+                                                            onFailure = { err ->
+                                                                Toast.makeText(context, err.message ?: "Failed to reset password.", Toast.LENGTH_LONG).show()
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            enabled = !isResettingUserPassword,
+                                            colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
+                                            modifier = Modifier.testTag("confirm_admin_reset_password_button")
+                                        ) {
+                                            Text(if (isResettingUserPassword) "SAVING..." else "SAVE PASSWORD", color = Color.White, fontWeight = FontWeight.Bold)
+                                        }
+                                    },
+                                    dismissButton = {
+                                        TextButton(
+                                            onClick = { resetTargetUser = null },
+                                            enabled = !isResettingUserPassword
+                                        ) {
+                                            Text("CANCEL", color = Color.LightGray)
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
