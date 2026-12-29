@@ -51,13 +51,22 @@ object FirebaseFirestoreSync {
         }
     }
 
+    private val BOOTSTRAPPED_ADMIN_EMAILS = setOf(
+        "shaibu5278@gmail.com",
+        "shaibusulemana@gmail.com"
+    )
+
+    fun isBootstrappedAdminEmail(email: String): Boolean {
+        return email.trim().lowercase() in BOOTSTRAPPED_ADMIN_EMAILS
+    }
+
     private fun isBootstrappedAdmin(): Boolean {
         val user = try {
             Firebase.auth.currentUser
         } catch (_: Exception) {
             null
         } ?: return false
-        return user.isEmailVerified && user.email.equals("shaibu5278@gmail.com", ignoreCase = true)
+        return user.isEmailVerified && isBootstrappedAdminEmail(user.email ?: "")
     }
 
     private suspend fun <T> Task<T>.awaitTask(): T? = suspendCancellableCoroutine { continuation ->

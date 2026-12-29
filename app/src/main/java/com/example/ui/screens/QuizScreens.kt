@@ -6066,13 +6066,23 @@ fun AdminDashboardScreen(
                                                         Icon(Icons.Default.LockReset, contentDescription = "Reset password", tint = Color(0xFF93C5FD))
                                                     }
                                                 }
-                                                // Promotion button toggle
-                                                IconButton(onClick = {
-                                                    val nextRole = if (u.role == "Admin" || u.role == "Super Admin") "User" else "Admin"
-                                                    quizViewModel.updateUserRole(u.id, nextRole)
-                                                    Toast.makeText(context, "${u.fullName} changed role to $nextRole", Toast.LENGTH_SHORT).show()
-                                                }) {
-                                                    Icon(Icons.Default.ArrowCircleUp, contentDescription = "Promote cadre", tint = NDCGreen)
+                                                // Promotion button toggle (Super Admin only; owner protected)
+                                                if (currentAdmin?.role == "Super Admin") {
+                                                    val isProtectedAdmin = com.example.data.remote.FirebaseFirestoreSync.isBootstrappedAdminEmail(u.email)
+                                                    IconButton(
+                                                        enabled = !isProtectedAdmin,
+                                                        onClick = {
+                                                            val nextRole = if (u.role == "Admin" || u.role == "Super Admin") "User" else "Admin"
+                                                            quizViewModel.updateUserRole(u.id, nextRole)
+                                                            Toast.makeText(context, "${u.fullName} changed role to $nextRole", Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.ArrowCircleUp,
+                                                            contentDescription = if (isProtectedAdmin) "Protected Super Admin" else "Toggle admin role",
+                                                            tint = if (isProtectedAdmin) Color.Gray else NDCGreen
+                                                        )
+                                                    }
                                                 }
                                                 // Suspend toggle button
                                                 IconButton(onClick = {

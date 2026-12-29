@@ -209,22 +209,44 @@ class SupabaseOfflineFirstQuizRepository(
             val localUser = quizAppDao.getUserById(firebaseUid)
             val existing = remoteUser ?: localUser
 
+            val isVerifiedOwner = isEmailVerified && FirebaseFirestoreSync.isBootstrappedAdminEmail(email)
+
             val user = if (existing != null) {
-                if (existing.status == "Suspended") {
+                if (!isVerifiedOwner && existing.status == "Suspended") {
                     return Result.failure(Exception("This account is suspended. Contact Admin."))
                 }
+                val desiredRole = if (isVerifiedOwner) "Super Admin" else existing.role
+                val desiredStatus = if (isVerifiedOwner) "Active" else existing.status
                 val mergedPhoto = if (existing.profilePhoto.isBlank()) photoUrl else existing.profilePhoto
-                if (mergedPhoto != existing.profilePhoto) {
-                    val updated = existing.copy(profilePhoto = mergedPhoto, updatedAt = System.currentTimeMillis())
+                val mergedEmail = if (existing.email.isBlank() && email.isNotBlank()) email else existing.email
+                val roleOrStatusChanged = desiredRole != existing.role || desiredStatus != existing.status
+                if (roleOrStatusChanged || mergedPhoto != existing.profilePhoto || mergedEmail != existing.email) {
+                    val updated = existing.copy(
+                        email = mergedEmail,
+                        role = desiredRole,
+                        status = desiredStatus,
+                        profilePhoto = mergedPhoto,
+                        updatedAt = System.currentTimeMillis()
+                    )
                     quizAppDao.insertUser(updated)
-                    launchCloudWrite("profile photo") { FirebaseFirestoreSync.pushUser(updated) }
+                    if (roleOrStatusChanged) {
+                        try {
+                            FirebaseFirestoreSync.pushUser(updated)
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            Log.e("QuizRepository", "Failed pushing owner role promotion: ${e.message}", e)
+                            _syncErrorFlow.value = "Signed in as Super Admin, but could not sync role to the cloud yet."
+                        }
+                    } else {
+                        launchCloudWrite("profile photo") { FirebaseFirestoreSync.pushUser(updated) }
+                    }
                     updated
                 } else {
                     quizAppDao.insertUser(existing)
                     existing
                 }
             } else {
-                val isVerifiedOwner = isEmailVerified && email.equals("shaibu5278@gmail.com", ignoreCase = true)
                 val created = UserEntity(
                     id = firebaseUid,
                     fullName = fullName.ifBlank { email.substringBefore("@").ifBlank { "Participant" } },
@@ -631,9 +653,23 @@ class SupabaseOfflineFirstQuizRepository(
     }
 
     override suspend fun updateUserRole(userId: String, role: String): Result<Unit> {
+        val actor = _currentUserState.value
+            ?: return Result.failure(Exception("You must be signed in as a Super Admin."))
+        if (actor.role != "Super Admin") {
+            return Result.failure(Exception("Only a Super Admin can change user roles."))
+        }
+        if (role !in setOf("User", "Admin", "Super Admin")) {
+            return Result.failure(Exception("Invalid role selected."))
+        }
         val user = quizAppDao.getUserById(userId) ?: return Result.failure(Exception("User not found"))
+        if (FirebaseFirestoreSync.isBootstrappedAdminEmail(user.email) && role != "Super Admin") {
+            return Result.failure(Exception("Protected owner/backup admin accounts must remain Super Admin."))
+        }
         val updated = user.copy(role = role, updatedAt = System.currentTimeMillis())
         quizAppDao.insertUser(updated)
+        if (actor.id == user.id) {
+            _currentUserState.value = updated
+        }
         addAuditLog("SUPER_ADMIN_ACTION", "Promoted/Changed ${user.fullName} to $role")
         launchCloudWrite("user role") { FirebaseFirestoreSync.pushUser(updated) }
         return Result.success(Unit)
