@@ -209,7 +209,9 @@ class SupabaseOfflineFirstQuizRepository(
             return Result.failure(Exception("Missing Firebase user identifier."))
         }
         return try {
-            val remoteUser = FirebaseFirestoreSync.fetchUserById(firebaseUid)
+            val remoteUser = kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                FirebaseFirestoreSync.fetchUserById(firebaseUid)
+            }
             val localUser = quizAppDao.getUserById(firebaseUid)
             val existing = remoteUser ?: localUser
 
@@ -235,7 +237,13 @@ class SupabaseOfflineFirstQuizRepository(
                     quizAppDao.insertUser(updated)
                     if (roleOrStatusChanged) {
                         try {
-                            FirebaseFirestoreSync.pushUser(updated)
+                            val synced = kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                                FirebaseFirestoreSync.pushUser(updated)
+                                true
+                            }
+                            if (synced != true) {
+                                _syncErrorFlow.value = "Signed in as Super Admin; cloud sync is still catching up."
+                            }
                         } catch (ce: kotlinx.coroutines.CancellationException) {
                             throw ce
                         } catch (e: Exception) {
@@ -265,7 +273,13 @@ class SupabaseOfflineFirstQuizRepository(
                 )
                 quizAppDao.insertUser(created)
                 try {
-                    FirebaseFirestoreSync.pushUser(created)
+                    val synced = kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                        FirebaseFirestoreSync.pushUser(created)
+                        true
+                    }
+                    if (synced != true) {
+                        _syncErrorFlow.value = "Signed in; saving your profile to the cloud in the background."
+                    }
                 } catch (ce: kotlinx.coroutines.CancellationException) {
                     throw ce
                 } catch (e: Exception) {

@@ -56,6 +56,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -185,9 +186,14 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                val authResult = Firebase.auth
-                    .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
-                    .awaitTask()
+                val authResult = withTimeoutOrNull(15_000L) {
+                    Firebase.auth
+                        .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
+                        .awaitTask()
+                } ?: run {
+                    onAuthError("Google Sign-In timed out while contacting Firebase. Check your internet connection and try again.")
+                    return@launch
+                }
                 val user = authResult.user
                 if (user != null) {
                     onAuthSuccess(user)
@@ -200,12 +206,13 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
             val msg = e.message.orEmpty()
-            val looksLikeConfigError = msg.contains("28444") ||
-                msg.contains("developer", ignoreCase = true) ||
-                msg.contains("reauth", ignoreCase = true) ||
-                msg.contains("not configured", ignoreCase = true)
-            if (looksLikeConfigError) {
-                onAuthError("Google Sign-In configuration mismatch (check this build's SHA-1 fingerprint in Firebase): $msg")
+            val isPlainUserCancel = msg.isBlank() ||
+                msg.contains("cancelled by the user", ignoreCase = true) ||
+                msg.contains("canceled by the user", ignoreCase = true) ||
+                msg.contains("user canceled", ignoreCase = true) ||
+                msg.contains("user cancelled", ignoreCase = true)
+            if (!isPlainUserCancel) {
+                onAuthError("Google Sign-In was interrupted (if this happens right after choosing your email, verify this APK's SHA-1 fingerprint is registered in Firebase): $msg")
             } else {
                 onAuthCancelled()
             }

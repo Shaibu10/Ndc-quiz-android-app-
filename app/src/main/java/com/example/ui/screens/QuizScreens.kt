@@ -782,7 +782,25 @@ fun RegisterScreen(
                 modifier = Modifier.padding(top = 4.dp)
             )
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Surface(
+                color = NDCGold.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, NDCGold.copy(alpha = 0.4f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp)
+            ) {
+                Text(
+                    text = "Manual registration creates a local standard User account. For cloud sync or Admin access, use Sign in with Google on the Login screen.",
+                    color = Color(0xFFFDE68A),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = NDCCharcoal.copy(alpha = 0.94f)),
