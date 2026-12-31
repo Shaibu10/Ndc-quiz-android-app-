@@ -78,14 +78,24 @@ interface QuizRepository {
     suspend fun createSponsor(sponsor: SponsorEntity)
     suspend fun deleteSponsor(id: String)
 
-    // Announcements
+    // Announcements / Home Banners
     val announcementsFlow: Flow<List<AnnouncementEntity>>
     suspend fun createAnnouncement(
         title: String,
         content: String,
         imageUrl: String? = null,
         linkUrl: String? = null,
-        linkLabel: String? = null
+        linkLabel: String? = null,
+        active: Boolean = true
+    ): Result<AnnouncementEntity>
+    suspend fun updateAnnouncement(
+        id: String,
+        title: String,
+        content: String,
+        imageUrl: String? = null,
+        linkUrl: String? = null,
+        linkLabel: String? = null,
+        active: Boolean = true
     ): Result<AnnouncementEntity>
     suspend fun deleteAnnouncement(id: String)
     suspend fun toggleAnnouncementActive(id: String): Result<Unit>
@@ -635,7 +645,7 @@ class SupabaseOfflineFirstQuizRepository(
         launchCloudWrite("sponsor deletion") { FirebaseFirestoreSync.deleteSponsor(id) }
     }
 
-    // Announcements
+    // Announcements / Home Banners
     override val announcementsFlow: Flow<List<AnnouncementEntity>> = quizAppDao.getAllAnnouncementsFlow()
 
     override suspend fun createAnnouncement(
@@ -643,20 +653,55 @@ class SupabaseOfflineFirstQuizRepository(
         content: String,
         imageUrl: String?,
         linkUrl: String?,
-        linkLabel: String?
+        linkLabel: String?,
+        active: Boolean
     ): Result<AnnouncementEntity> {
+        val cleanTitle = title.trim().take(200)
+        if (cleanTitle.isEmpty()) {
+            return Result.failure(Exception("Banner title is required."))
+        }
         val announcement = AnnouncementEntity(
             id = UUID.randomUUID().toString(),
-            title = title,
-            content = content,
-            imageUrl = imageUrl,
-            linkUrl = linkUrl,
-            linkLabel = linkLabel
+            title = cleanTitle,
+            content = content.trim().take(2000),
+            imageUrl = imageUrl?.trim()?.takeIf { it.isNotEmpty() }?.take(1000),
+            linkUrl = linkUrl?.trim()?.takeIf { it.isNotEmpty() }?.take(1000),
+            linkLabel = linkLabel?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
+            active = active
         )
         quizAppDao.insertAnnouncement(announcement)
-        addAuditLog("ANNOUNCEMENT_CREATE", "Created Announcement: $title")
+        addAuditLog("ANNOUNCEMENT_CREATE", "Created Banner/Alert: $cleanTitle")
         launchCloudWrite("announcement") { FirebaseFirestoreSync.pushAnnouncement(announcement) }
         return Result.success(announcement)
+    }
+
+    override suspend fun updateAnnouncement(
+        id: String,
+        title: String,
+        content: String,
+        imageUrl: String?,
+        linkUrl: String?,
+        linkLabel: String?,
+        active: Boolean
+    ): Result<AnnouncementEntity> {
+        val existing = quizAppDao.getAnnouncementById(id)
+            ?: return Result.failure(Exception("Banner not found."))
+        val cleanTitle = title.trim().take(200)
+        if (cleanTitle.isEmpty()) {
+            return Result.failure(Exception("Banner title is required."))
+        }
+        val updated = existing.copy(
+            title = cleanTitle,
+            content = content.trim().take(2000),
+            imageUrl = imageUrl?.trim()?.takeIf { it.isNotEmpty() }?.take(1000),
+            linkUrl = linkUrl?.trim()?.takeIf { it.isNotEmpty() }?.take(1000),
+            linkLabel = linkLabel?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
+            active = active
+        )
+        quizAppDao.insertAnnouncement(updated)
+        addAuditLog("ANNOUNCEMENT_UPDATE", "Updated Banner/Alert: $cleanTitle")
+        launchCloudWrite("announcement update") { FirebaseFirestoreSync.pushAnnouncement(updated) }
+        return Result.success(updated)
     }
 
     override suspend fun deleteAnnouncement(id: String) {

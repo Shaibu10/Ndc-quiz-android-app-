@@ -879,16 +879,35 @@ class QuizViewModel(
         }
     }
 
-    // Announcement actions
+    // Announcement / Home Banner actions
     fun createAnnouncement(
         title: String,
         content: String,
         imageUrl: String? = null,
         linkUrl: String? = null,
-        linkLabel: String? = null
+        linkLabel: String? = null,
+        active: Boolean = true,
+        onComplete: (Result<AnnouncementEntity>) -> Unit = {}
     ) {
         viewModelScope.launch {
-            repository.createAnnouncement(title, content, imageUrl, linkUrl, linkLabel)
+            val result = repository.createAnnouncement(title, content, imageUrl, linkUrl, linkLabel, active)
+            onComplete(result)
+        }
+    }
+
+    fun updateAnnouncement(
+        id: String,
+        title: String,
+        content: String,
+        imageUrl: String? = null,
+        linkUrl: String? = null,
+        linkLabel: String? = null,
+        active: Boolean = true,
+        onComplete: (Result<AnnouncementEntity>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repository.updateAnnouncement(id, title, content, imageUrl, linkUrl, linkLabel, active)
+            onComplete(result)
         }
     }
 

@@ -1253,100 +1253,11 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(20.dp))
                 }
 
-                // Announcements
+                // Home Page Featured Banners Carousel
                 val activeAnnouncements = announcements.filter { it.active }
                 if (activeAnnouncements.isNotEmpty() && searchQuery.isEmpty()) {
                     item {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Default.Campaign, contentDescription = null, tint = NDCGold, modifier = Modifier.size(16.dp))
-                            Text(
-                                "ANNOUNCEMENTS",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = NDCGold,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(activeAnnouncements) { announce ->
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, NDCGreen.copy(alpha = 0.55f)),
-                                    modifier = Modifier.width(288.dp)
-                                ) {
-                                    Column(modifier = Modifier.padding(14.dp)) {
-                                        if (!announce.imageUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = announce.imageUrl,
-                                                contentDescription = "Announcement Image",
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(120.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(NDCDarkBg),
-                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                        }
-                                        Text(
-                                            announce.title,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = NDCOffWhite
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            announce.content,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFFB8C7DC),
-                                            maxLines = 4,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-
-                                        if (!announce.linkUrl.isNullOrBlank()) {
-                                            val currentUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-                                            val currentContext = androidx.compose.ui.platform.LocalContext.current
-                                            Button(
-                                                onClick = {
-                                                    val rawUrl = announce.linkUrl
-                                                    val cleanUrl = if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
-                                                        "https://$rawUrl"
-                                                    } else {
-                                                        rawUrl
-                                                    }
-                                                    try {
-                                                        currentUriHandler.openUri(cleanUrl)
-                                                    } catch (e: Exception) {
-                                                        Toast.makeText(currentContext, "Could not open link", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                },
-                                                colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
-                                                shape = RoundedCornerShape(10.dp),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(top = 10.dp)
-                                                    .heightIn(min = 40.dp)
-                                            ) {
-                                                Text(
-                                                    text = if (!announce.linkLabel.isNullOrBlank()) announce.linkLabel.uppercase() else "LEARN MORE",
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        HomeBannerCarousel(banners = activeAnnouncements)
                         Spacer(modifier = Modifier.height(22.dp))
                     }
                 }
@@ -3127,20 +3038,8 @@ fun AdminDashboardScreen(
     var editingQuestionId by remember { mutableStateOf<String?>(null) }
     var selectQuizDropdownExpanded by remember { mutableStateOf(false) }
 
-    // Broadcast system overlay variables
-    var broadcastTitle by remember { mutableStateOf("") }
-    var broadcastContent by remember { mutableStateOf("") }
-    var broadcastImageUrl by remember { mutableStateOf("") }
-    var broadcastLinkUrl by remember { mutableStateOf("") }
-    var broadcastLinkLabel by remember { mutableStateOf("") }
-
-    val broadcastImagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let {
-            broadcastImageUrl = it.toString()
-        }
-    }
+    // Home Page Banner & Broadcast Alert editor state
+    var bannerEditorState by remember { mutableStateOf(BannerEditorState()) }
 
     val context = LocalContext.current
 
@@ -3179,7 +3078,7 @@ fun AdminDashboardScreen(
                     .padding(vertical = 10.dp, horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                val tabs = listOf("Analytics", "Quizzes", "Leaderboards", "Broadcast Alerts", "Users", "Sponsors & Categories", "Audit Logs", "Database")
+                val tabs = listOf("Analytics", "Quizzes", "Leaderboards", "Banners & Alerts", "Users", "Sponsors & Categories", "Audit Logs", "Database")
                 tabs.forEach { t ->
                     val isSelected = activeAdminTab == t
                     Button(
@@ -5577,281 +5476,15 @@ fun AdminDashboardScreen(
                         }
                     }
 
-                    "Broadcast Alerts" -> {
+                    "Banners & Alerts" -> {
                         item {
-                            Text("BROADCAST ALERT MESSAGES ENGINE", fontWeight = FontWeight.Bold, color = NDCGold, fontSize = 14.sp)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("As an administrator, issue global real-time notifications to all users on active screens. Warnings/Alerts won't pop up if they are in the active quiz session to protect user focus.", color = Color.LightGray, fontSize = 11.sp)
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                border = BorderStroke(1.dp, Color.Gray.copy(alpha = 0.5f))
-                            ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Text("DISPATCH NEW BROADCAST ALERT", fontWeight = FontWeight.Bold, color = NDCOffWhite, fontSize = 13.sp)
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    TextField(
-                                        value = broadcastTitle,
-                                        onValueChange = { broadcastTitle = it },
-                                        placeholder = { Text("Display Label Header (e.g. SERVER MAINTENANCE)") },
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        colors = TextFieldDefaults.colors(
-                                            focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
-                                        )
-                                    )
-
-                                    TextField(
-                                        value = broadcastContent,
-                                        onValueChange = { broadcastContent = it },
-                                        placeholder = { Text("Full alert broadcast announcement content details...") },
-                                        modifier = Modifier.fillMaxWidth().height(100.dp).padding(vertical = 4.dp),
-                                        maxLines = 4,
-                                        colors = TextFieldDefaults.colors(
-                                            focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
-                                        )
-                                    )
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    // Optional Broadcast Image Upload Button & Preview
-                                    Text("OPTIONAL BANNER IMAGE (UPLOAD)", fontWeight = FontWeight.Bold, color = NDCOffWhite, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
-                                    Card(
-                                        colors = CardDefaults.cardColors(containerColor = NDCDarkBg),
-                                        border = BorderStroke(1.dp, Color.Gray.copy(alpha = 0.3f)),
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(12.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally
-                                        ) {
-                                            if (broadcastImageUrl.isNotEmpty()) {
-                                                AsyncImage(
-                                                    model = broadcastImageUrl,
-                                                    contentDescription = "Selected Broadcast Banner",
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(115.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(NDCCharcoal),
-                                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                                )
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.Center
-                                                ) {
-                                                    OutlinedButton(
-                                                        onClick = { broadcastImagePickerLauncher.launch("image/*") },
-                                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = NDCGreen),
-                                                        border = BorderStroke(1.dp, NDCGreen),
-                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-                                                    ) {
-                                                        Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(14.dp))
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text("Change", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                                    }
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    OutlinedButton(
-                                                        onClick = { broadcastImageUrl = "" },
-                                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = NDCRed),
-                                                        border = BorderStroke(1.dp, NDCRed),
-                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-                                                    ) {
-                                                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text("Remove", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                                    }
-                                                }
-                                            } else {
-                                                Icon(
-                                                    imageVector = Icons.Default.Image,
-                                                    contentDescription = null,
-                                                    tint = Color.Gray,
-                                                    modifier = Modifier.size(32.dp)
-                                                )
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                Text("No image uploaded", color = Color.Gray, fontSize = 11.sp)
-                                                Spacer(modifier = Modifier.height(6.dp))
-                                                Button(
-                                                    onClick = { broadcastImagePickerLauncher.launch("image/*") },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                                    modifier = Modifier.height(32.dp)
-                                                ) {
-                                                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(14.dp))
-                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                    Text("Upload Image", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    // Action Link URL info
-                                    Text("OPTIONAL ACTION BUTTON LINK", fontWeight = FontWeight.Bold, color = NDCOffWhite, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
-                                    TextField(
-                                        value = broadcastLinkUrl,
-                                        onValueChange = { broadcastLinkUrl = it },
-                                        placeholder = { Text("https://example.com/target-action-page") },
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        colors = TextFieldDefaults.colors(
-                                            focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
-                                        )
-                                    )
-
-                                    TextField(
-                                        value = broadcastLinkLabel,
-                                        onValueChange = { broadcastLinkLabel = it },
-                                        placeholder = { Text("Button Text (e.g. PARTICIPATE NOW - defaults to VIEW LINK)") },
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        colors = TextFieldDefaults.colors(
-                                            focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
-                                        )
-                                    )
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    Button(
-                                        onClick = {
-                                            if (broadcastTitle.isEmpty() || broadcastContent.isEmpty()) {
-                                                Toast.makeText(context, "All alerts fields are mandatory", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                quizViewModel.createAnnouncement(
-                                                    title = broadcastTitle,
-                                                    content = broadcastContent,
-                                                    imageUrl = broadcastImageUrl.ifBlank { null },
-                                                    linkUrl = broadcastLinkUrl.ifBlank { null },
-                                                    linkLabel = broadcastLinkLabel.ifBlank { null }
-                                                )
-                                                broadcastImageUrl = ""
-                                                broadcastLinkUrl = ""
-                                                broadcastLinkLabel = ""
-                                                broadcastTitle = ""
-                                                broadcastContent = ""
-                                                Toast.makeText(context, "System announcement broadcast dispatched successfully!", Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("DISPATCH SYSTEM BROADCAST ALERT", fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-
+                            AdminBannerManagerForm(
+                                banners = announcements,
+                                state = bannerEditorState,
+                                onStateChange = { bannerEditorState = it },
+                                quizViewModel = quizViewModel
+                            )
                             Spacer(modifier = Modifier.height(24.dp))
-                            Text("CURRENT LIVE SYSTEM BROADCASTS", fontWeight = FontWeight.Bold, color = NDCOffWhite, fontSize = 13.sp)
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-
-                        if (announcements.isEmpty()) {
-                            item {
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                                ) {
-                                    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                        Text("No live announcement alerts currently dispatched.", color = Color.Gray, fontSize = 12.sp)
-                                    }
-                                }
-                            }
-                        } else {
-                            items(announcements) { a ->
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                    border = BorderStroke(1.dp, Color.Gray.copy(alpha = 0.2f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.Top) {
-                                                if (!a.imageUrl.isNullOrBlank()) {
-                                                    AsyncImage(
-                                                        model = a.imageUrl,
-                                                        contentDescription = "Image Thumbnail",
-                                                        modifier = Modifier
-                                                            .size(50.dp)
-                                                            .clip(RoundedCornerShape(4.dp))
-                                                            .background(NDCDarkBg),
-                                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                                    )
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                }
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        Text(a.title.uppercase(), color = NDCGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                                        Spacer(modifier = Modifier.width(8.dp))
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .background(if (a.active) NDCGreen.copy(alpha = 0.2f) else Color.Gray.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
-                                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = if (a.active) "ACTIVE" else "DEACTIVATED",
-                                                                color = if (a.active) NDCGreen else Color.Gray,
-                                                                fontSize = 9.sp,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                        }
-                                                    }
-                                                    Spacer(modifier = Modifier.height(4.dp))
-                                                    Text(a.content, color = Color.White, fontSize = 12.sp)
-
-                                                    if (!a.linkUrl.isNullOrBlank()) {
-                                                        Spacer(modifier = Modifier.height(4.dp))
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            modifier = Modifier
-                                                                .background(NDCGreen.copy(alpha = 0.1f), RoundedCornerShape(4.dp))
-                                                                .border(1.dp, NDCGreen.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
-                                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.Link,
-                                                                contentDescription = null,
-                                                                tint = NDCGreen,
-                                                                modifier = Modifier.size(10.dp)
-                                                            )
-                                                            Spacer(modifier = Modifier.width(4.dp))
-                                                            Text(
-                                                                text = "${if (!a.linkLabel.isNullOrBlank()) a.linkLabel.uppercase() else "LEARN MORE"}: ${a.linkUrl}",
-                                                                color = NDCGreen,
-                                                                fontSize = 10.sp,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = { quizViewModel.toggleAnnouncementActive(a.id) }) {
-                                                Icon(
-                                                    imageVector = if (a.active) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                                    contentDescription = "Toggle Visibility",
-                                                    tint = if (a.active) NDCGreen else Color.Gray
-                                                )
-                                            }
-                                            IconButton(onClick = { quizViewModel.deleteAnnouncement(a.id) }) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Revoke Alert", tint = NDCRed)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
 

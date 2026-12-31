@@ -83,10 +83,10 @@ class MainActivity : ComponentActivity() {
                     focusManager.clearFocus(force = true)
                 }
 
-                // Active alerts
+                // Active alerts (only show banners/alerts toggled active)
                 val announcements by quizViewModel.announcements.collectAsState(initial = emptyList())
                 var dismissedAlertIds by remember { mutableStateOf(setOf<String>()) }
-                val activeAlert = announcements.firstOrNull { it.id !in dismissedAlertIds }
+                val activeAlert = announcements.firstOrNull { it.active && it.id !in dismissedAlertIds }
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     NavHost(
@@ -334,20 +334,15 @@ class MainActivity : ComponentActivity() {
                                             fontSize = 12.sp,
                                             lineHeight = 16.sp
                                         )
-                                        if (!activeAlert.linkUrl.isNullOrBlank()) {
+                                        val safeAlertUrl = sanitizeBannerUrl(activeAlert.linkUrl)
+                                        if (safeAlertUrl != null) {
                                             Spacer(modifier = Modifier.height(8.dp))
                                             val currentUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
                                             val currentContext = androidx.compose.ui.platform.LocalContext.current
                                             Button(
                                                 onClick = {
-                                                    val rawUrl = activeAlert.linkUrl
-                                                    val cleanUrl = if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
-                                                        "https://$rawUrl"
-                                                    } else {
-                                                        rawUrl
-                                                    }
                                                     try {
-                                                        currentUriHandler.openUri(cleanUrl)
+                                                        currentUriHandler.openUri(safeAlertUrl)
                                                     } catch (e: Exception) {
                                                         android.widget.Toast.makeText(currentContext, "Could not open link", android.widget.Toast.LENGTH_SHORT).show()
                                                     }
@@ -357,7 +352,7 @@ class MainActivity : ComponentActivity() {
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(34.dp)
+                                                    .heightIn(min = 48.dp)
                                             ) {
                                                 Text(
                                                     text = if (!activeAlert.linkLabel.isNullOrBlank()) activeAlert.linkLabel.uppercase() else "LEARN MORE",
