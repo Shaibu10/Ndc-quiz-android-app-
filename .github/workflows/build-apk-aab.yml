@@ -64,24 +64,20 @@ jobs:
         run: chmod +x gradlew
 
       - name: Restore debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
-            echo "Restored debug.keystore from debug.keystore.base64:"
-            keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
+            echo "Restored debug.keystore from repository debug.keystore.base64:"
+          elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > debug.keystore
+            echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret:"
           else
-            echo "::warning::debug.keystore.base64 is missing! Generating a temporary debug keystore — Google Sign-In will fail until this new SHA-1 is added to Firebase Console."
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-            keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
+            echo "::error::debug.keystore.base64 is missing! Refusing to generate a random debug keystore (which changes the SHA-1 on every build and breaks Google Sign-In). Push debug.keystore.base64 to your repo or add it as the DEBUG_KEYSTORE_BASE64 GitHub Actions secret."
+            exit 1
           fi
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
 
       - name: Restore google-services.json
         env:
