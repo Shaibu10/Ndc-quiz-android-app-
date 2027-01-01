@@ -72,7 +72,9 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-                val isBusyTakingQuiz = currentRoute?.startsWith("quiz/") == true || currentRoute == "quiz/{quizId}"
+                val isBusyTakingQuiz = currentRoute?.startsWith("quiz/") == true ||
+                    currentRoute == "quiz/{quizId}" ||
+                    currentRoute?.startsWith("challenge_play/") == true
                 val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
                 val textToolbar = androidx.compose.ui.platform.LocalTextToolbar.current
 
@@ -166,6 +168,9 @@ class MainActivity : ComponentActivity() {
                                         quizViewModel.startQuiz(quiz)
                                         navController.navigate("quiz/${quiz.id}")
                                     }
+                                },
+                                onNavigateToChallenges = {
+                                    navController.navigate("challenges")
                                 }
                             )
                         }
@@ -264,6 +269,11 @@ class MainActivity : ComponentActivity() {
                                 quizViewModel = quizViewModel,
                                 onBack = {
                                     navController.popBackStack()
+                                },
+                                onAccountDeleted = {
+                                    navController.navigate("login") {
+                                        popUpTo(0) { inclusive = true }
+                                    }
                                 }
                             )
                         }
@@ -276,6 +286,31 @@ class MainActivity : ComponentActivity() {
                                 onBack = {
                                     navController.popBackStack()
                                 }
+                            )
+                        }
+
+                        // 12. CHALLENGES ARENA (Constituency Clash & Timeline Builder)
+                        composable("challenges") {
+                            ChallengesHubScreen(
+                                authViewModel = authViewModel,
+                                onBack = { navController.popBackStack() },
+                                onPlayChallenge = { ch ->
+                                    navController.navigate("challenge_play/${ch.id}")
+                                }
+                            )
+                        }
+
+                        // 13. ACTIVE CHALLENGE GAMEPLAY
+                        composable(
+                            route = "challenge_play/{challengeId}",
+                            arguments = listOf(navArgument("challengeId") { type = NavType.StringType })
+                        ) { backStackEntry ->
+                            val challengeId = backStackEntry.arguments?.getString("challengeId") ?: ""
+                            ChallengePlayRouteScreen(
+                                challengeId = challengeId,
+                                authViewModel = authViewModel,
+                                quizViewModel = quizViewModel,
+                                onExit = { navController.popBackStack() }
                             )
                         }
                     }

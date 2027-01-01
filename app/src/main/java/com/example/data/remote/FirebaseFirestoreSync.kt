@@ -14,6 +14,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -27,6 +30,9 @@ object FirebaseFirestoreSync {
     private var firestoreInstance: FirebaseFirestore? = null
     private val activeListeners = mutableListOf<ListenerRegistration>()
 
+    private val _bannerSlideSecondsFlow = MutableStateFlow<Int?>(null)
+    val bannerSlideSecondsFlow: StateFlow<Int?> = _bannerSlideSecondsFlow.asStateFlow()
+
     fun initialize(context: Context) {
         if (firestoreInstance == null) {
             synchronized(this) {
@@ -38,7 +44,7 @@ object FirebaseFirestoreSync {
         }
     }
 
-    private fun requireDb(): FirebaseFirestore {
+    internal fun requireDb(): FirebaseFirestore {
         return firestoreInstance
             ?: throw IllegalStateException("FirebaseFirestoreSync.initialize(context) must be called before accessing Firestore.")
     }
@@ -974,8 +980,45 @@ object FirebaseFirestoreSync {
             }
         }
 
+        // App settings: Home banner carousel auto-slide timer
+        registrations += db.collection("app_settings").document("banner_carousel")
+            .addSnapshotListener { doc, e ->
+                if (e != null) {
+                    if (currentUid() == uid && e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.NOT_FOUND) {
+                        handleFirestoreError(e, OperationType.GET, "app_settings/banner_carousel")
+                    }
+                    return@addSnapshotListener
+                }
+                if (doc != null && doc.exists()) {
+                    val raw = doc.getLong("intervalSeconds")?.toInt()
+                    if (raw != null && (raw == 0 || raw in 2..60)) {
+                        _bannerSlideSecondsFlow.value = raw
+                    }
+                }
+            }
+
         synchronized(activeListeners) {
             activeListeners.addAll(registrations)
+        }
+    }
+
+    suspend fun pushBannerSlideSeconds(seconds: Int) {
+        val clean = if (seconds <= 0) 0 else seconds.coerceIn(2, 60)
+        val path = "app_settings/banner_carousel"
+        try {
+            val payload = mapOf(
+                "intervalSeconds" to clean,
+                "updatedAt" to System.currentTimeMillis()
+            )
+            requireDb().collection("app_settings").document("banner_carousel")
+                .set(payload)
+                .awaitTask()
+            _bannerSlideSecondsFlow.value = clean
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            throw e
         }
     }
 

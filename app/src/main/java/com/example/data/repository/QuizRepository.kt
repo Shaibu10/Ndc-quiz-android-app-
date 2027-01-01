@@ -7,7 +7,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import android.util.Log
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
+import com.google.firebase.auth.auth
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +48,7 @@ interface QuizRepository {
         passwordHash: String
     ): Result<UserEntity>
     suspend fun logout()
+    suspend fun deleteCurrentAccount(): Result<Unit>
     suspend fun updateProfile(fullName: String, email: String, region: String, constituency: String, languagePreference: String, profilePhoto: String): Result<UserEntity>
     suspend fun changePassword(oldRawPassword: String, newRawPassword: String): Result<Unit>
 
@@ -376,6 +383,71 @@ class SupabaseOfflineFirstQuizRepository(
         }
         FirebaseFirestoreSync.stopRealtimeSync()
         _currentUserState.value = null
+    }
+
+    override suspend fun deleteCurrentAccount(): Result<Unit> {
+        val currentUser = _currentUserState.value
+            ?: return Result.failure(Exception("No active account session found."))
+        val firebaseUser = try {
+            Firebase.auth.currentUser
+        } catch (_: Exception) {
+            null
+        }
+
+        // Delete the cloud user profile first while the auth token is still valid.
+        if (firebaseUser != null && FirebaseFirestoreSync.hasAuthenticatedUser()) {
+            try {
+                FirebaseFirestoreSync.deleteUser(firebaseUser.uid)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w("QuizRepository", "Cloud profile delete warning: ${e.message}")
+                val msg = e.message.orEmpty()
+                if (!msg.contains("NOT_FOUND", ignoreCase = true)) {
+                    return Result.failure(
+                        Exception("Could not remove your cloud profile. Check your connection and try again.")
+                    )
+                }
+            }
+        }
+
+        // Delete Firebase Auth record if signed in via Firebase.
+        if (firebaseUser != null) {
+            try {
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    firebaseUser.delete().addOnCompleteListener { task ->
+                        if (!continuation.isActive) return@addOnCompleteListener
+                        if (task.isSuccessful) {
+                            continuation.resume(Unit)
+                        } else {
+                            continuation.resumeWithException(
+                                task.exception ?: RuntimeException("Unable to delete authentication record.")
+                            )
+                        }
+                    }
+                }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (_: FirebaseAuthRecentLoginRequiredException) {
+                return Result.failure(
+                    Exception("Your cloud profile was removed, but please sign out, sign back in with Google, and tap Delete Account again to finalize removal.")
+                )
+            } catch (e: Exception) {
+                return Result.failure(
+                    Exception("Failed to delete authentication account: ${e.localizedMessage ?: "please try again"}")
+                )
+            }
+        }
+
+        // Clean up local session and profile data.
+        FirebaseFirestoreSync.stopRealtimeSync()
+        quizAppDao.deleteUserById(currentUser.id)
+        try {
+            Firebase.auth.signOut()
+        } catch (_: Exception) {
+        }
+        _currentUserState.value = null
+        return Result.success(Unit)
     }
 
     override suspend fun updateProfile(

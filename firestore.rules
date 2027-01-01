@@ -175,6 +175,86 @@ service cloud.firestore {
         && isBoundedString(data.device, 200);
     }
 
+    function isValidSmsLog(data) {
+      return isValidId(data.id)
+        && data.recipientCount is int && data.recipientCount >= 0 && data.recipientCount <= 10000
+        && isBoundedString(data.recipientsPreview, 300)
+        && isBoundedString(data.senderId, 20)
+        && data.messageType in ['OTP', 'SINGLE', 'BROADCAST']
+        && isBoundedString(data.messagePreview, 300)
+        && data.status in ['SENT', 'FAILED']
+        && isBoundedString(data.providerMessage, 300)
+        && isBoundedString(data.sentByUid, 128)
+        && isBoundedString(data.sentByName, 120)
+        && isBoundedString(data.scheduledAt, 40)
+        && data.timestamp is int && data.timestamp >= 0;
+    }
+
+    function isValidSmsTemplate(data) {
+      return isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category in ['OTP', 'QUIZ', 'REMINDER', 'NOTICE']
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 918
+        && data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function isValidBannerSettings(data) {
+      return data.intervalSeconds is int
+        && (data.intervalSeconds == 0 || (data.intervalSeconds >= 2 && data.intervalSeconds <= 60))
+        && data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function isValidChallenge(data) {
+      return isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isBoundedString(data.description, 1500)
+        && data.gameType in ['CONSTITUENCY_CLASH', 'TIMELINE_BUILDER']
+        && isBoundedString(data.prizeText, 200)
+        && isBoundedString(data.sponsorName, 160)
+        && data.startTimeMillis is int && data.startTimeMillis >= 0
+        && data.endTimeMillis is int && data.endTimeMillis > data.startTimeMillis
+        && data.durationSeconds is int && data.durationSeconds >= 15 && data.durationSeconds <= 600
+        && data.maxAttempts is int && data.maxAttempts >= 0 && data.maxAttempts <= 100
+        && isBoundedString(data.quizId, 128)
+        && data.timelineItems is list && data.timelineItems.size() <= 12
+        && data.active is bool
+        && data.finalized is bool
+        && isBoundedString(data.createdBy, 128)
+        && data.createdAt is int && data.createdAt >= 0;
+    }
+
+    function isValidChallengeEntry(data) {
+      return isValidId(data.id)
+        && isValidId(data.challengeId)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && isBoundedString(data.userFullName, 120)
+        && isBoundedString(data.region, 80)
+        && isBoundedString(data.constituency, 120)
+        && data.gameType in ['CONSTITUENCY_CLASH', 'TIMELINE_BUILDER']
+        && data.score is int && data.score >= 0 && data.score <= 100000
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 500
+        && data.totalItems is int && data.totalItems >= 0 && data.totalItems <= 500
+        && data.maxStreak is int && data.maxStreak >= 0 && data.maxStreak <= 500
+        && data.timeUsedSeconds is int && data.timeUsedSeconds >= 0 && data.timeUsedSeconds <= 3600
+        && data.submittedAt is int && data.submittedAt >= 0;
+    }
+
+    function isValidChallengeWinner(data) {
+      return isValidId(data.id)
+        && isValidId(data.challengeId)
+        && isBoundedString(data.challengeTitle, 160)
+        && data.gameType in ['CONSTITUENCY_CLASH', 'TIMELINE_BUILDER']
+        && data.rank is int && data.rank >= 1 && data.rank <= 50
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && isBoundedString(data.userFullName, 120)
+        && isBoundedString(data.region, 80)
+        && isBoundedString(data.constituency, 120)
+        && data.score is int && data.score >= 0 && data.score <= 100000
+        && isBoundedString(data.prizeText, 200)
+        && data.awardedAt is int && data.awardedAt >= 0
+        && isBoundedString(data.announcedBy, 120);
+    }
+
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isSignedIn() && isAdmin();
@@ -202,7 +282,7 @@ service cloud.firestore {
           || (isSuperAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phoneNumber', 'email', 'region', 'constituency', 'role', 'status', 'profilePhoto', 'passwordHash', 'languagePreference', 'updatedAt']))
         );
-      allow delete: if isSignedIn() && isValidId(userId) && isSuperAdmin();
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isSuperAdmin());
     }
 
     match /categories/{categoryId} {
@@ -293,6 +373,62 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(diagId) && isValidDiagnostic(incoming()) && isAdmin();
       allow update: if isSignedIn() && isValidId(diagId) && isValidDiagnostic(incoming()) && isAdmin();
       allow delete: if isSignedIn() && isValidId(diagId) && isAdmin();
+    }
+
+    match /sms_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isValidId(logId) && isValidSmsLog(incoming()) && incoming().id == logId && isAdmin();
+      allow update: if isSignedIn() && isValidId(logId) && isValidSmsLog(incoming()) && isSuperAdmin();
+      allow delete: if isSignedIn() && isValidId(logId) && isSuperAdmin();
+    }
+
+    match /sms_templates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isValidId(templateId) && isValidSmsTemplate(incoming()) && incoming().id == templateId && isAdmin();
+      allow update: if isSignedIn() && isValidId(templateId) && isValidSmsTemplate(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(templateId) && isAdmin();
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'banner_carousel';
+      allow list: if false;
+      allow create, update: if isSignedIn()
+        && settingId == 'banner_carousel'
+        && isAdmin()
+        && isValidBannerSettings(incoming())
+        && incoming().keys().hasAll(['intervalSeconds', 'updatedAt'])
+        && incoming().keys().hasOnly(['intervalSeconds', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /challenges/{challengeId} {
+      allow get: if isSignedIn() && isValidId(challengeId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(challengeId) && isValidChallenge(incoming()) && incoming().id == challengeId && isAdmin();
+      allow update: if isSignedIn() && isValidId(challengeId) && isValidChallenge(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(challengeId) && isAdmin();
+    }
+
+    match /challenge_entries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(entryId)
+        && isValidChallengeEntry(incoming())
+        && incoming().id == entryId
+        && incoming().userId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(entryId) && isValidChallengeEntry(incoming()) && isSuperAdmin();
+      allow delete: if isSignedIn() && isValidId(entryId) && isSuperAdmin();
+    }
+
+    match /challenge_winners/{winnerId} {
+      allow get: if isSignedIn() && isValidId(winnerId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(winnerId) && isValidChallengeWinner(incoming()) && incoming().id == winnerId && isAdmin();
+      allow update: if isSignedIn() && isValidId(winnerId) && isValidChallengeWinner(incoming()) && incoming().id == existing().id && isAdmin();
+      allow delete: if isSignedIn() && isValidId(winnerId) && isAdmin();
     }
   }
 }

@@ -52,11 +52,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.auth.GoogleSignInButton
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.signOutFromGoogle
 import com.example.data.local.*
+import com.example.data.remote.ChallengeCloudStore
 import com.example.ui.util.exportAuditLogsToPdf
 import com.example.ui.util.exportLeaderboardToPdf
 import com.example.ui.util.exportUsersToPdf
@@ -982,14 +984,19 @@ fun HomeScreen(
     authViewModel: AuthViewModel,
     quizViewModel: QuizViewModel,
     navController: NavController,
-    onNavigateToQuiz: (QuizEntity) -> Unit
+    onNavigateToQuiz: (QuizEntity) -> Unit,
+    onNavigateToChallenges: () -> Unit = {}
 ) {
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
     val categories by quizViewModel.categories.collectAsStateWithLifecycle()
     val quizzes by quizViewModel.quizzes.collectAsStateWithLifecycle()
     val announcements by quizViewModel.announcements.collectAsStateWithLifecycle()
+    val bannerSlideSeconds by quizViewModel.bannerSlideSeconds.collectAsStateWithLifecycle()
     val sponsors by quizViewModel.sponsors.collectAsStateWithLifecycle()
     val searchQuery by quizViewModel.searchQuery.collectAsStateWithLifecycle()
+    val challenges by remember { ChallengeCloudStore.observeChallenges() }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val liveChallengesCount = remember(challenges) { challenges.count { it.isLive() } }
 
     var activeTab by remember { mutableStateOf("Quizzes") }
     var expanded by remember { mutableStateOf(false) }
@@ -1166,7 +1173,7 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "No validated internet connection. Live syncing and starting new quizzes are paused.",
+                            text = "No internet connection. Live syncing and starting new quizzes are paused.",
                             color = NDCOffWhite,
                             fontSize = 12.sp,
                             lineHeight = 16.sp
@@ -1250,14 +1257,112 @@ fun HomeScreen(
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Single Unified Challenges Entry Button (Constituency Clash & Timeline Builder)
+                    Surface(
+                        onClick = onNavigateToChallenges,
+                        color = NDCCharcoal,
+                        border = BorderStroke(
+                            1.5.dp,
+                            Brush.horizontalGradient(listOf(NDCGreen, NDCGold))
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp)
+                            .testTag("home_challenges_button")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            NDCGreen.copy(alpha = 0.2f),
+                                            Color.Transparent,
+                                            NDCGold.copy(alpha = 0.16f)
+                                        )
+                                    )
+                                )
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(NDCGold.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.EmojiEvents,
+                                        contentDescription = "Challenges Arena",
+                                        tint = NDCGold,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = "CHALLENGES",
+                                        color = NDCOffWhite,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 15.sp,
+                                        letterSpacing = 0.8.sp
+                                    )
+                                    Text(
+                                        text = "Constituency Clash • Timeline Builder",
+                                        color = Color(0xFFCBD5E1),
+                                        fontSize = 11.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (liveChallengesCount > 0) {
+                                    Surface(
+                                        color = NDCGreen,
+                                        shape = RoundedCornerShape(99.dp)
+                                    ) {
+                                        Text(
+                                            text = "$liveChallengesCount LIVE",
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = "Open Challenges",
+                                    tint = NDCGold
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
                 }
 
                 // Home Page Featured Banners Carousel
                 val activeAnnouncements = announcements.filter { it.active }
                 if (activeAnnouncements.isNotEmpty() && searchQuery.isEmpty()) {
                     item {
-                        HomeBannerCarousel(banners = activeAnnouncements)
+                        HomeBannerCarousel(
+                            banners = activeAnnouncements,
+                            slideIntervalSeconds = bannerSlideSeconds
+                        )
                         Spacer(modifier = Modifier.height(22.dp))
                     }
                 }
@@ -2634,7 +2739,8 @@ fun LeaderboardScreen(
 fun ProfileScreen(
     authViewModel: AuthViewModel,
     quizViewModel: QuizViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onAccountDeleted: () -> Unit = {}
 ) {
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
     val attempts by quizViewModel.attemptsFlow.collectAsStateWithLifecycle(emptyList())
@@ -2649,6 +2755,7 @@ fun ProfileScreen(
     var isChangingPassword by remember { mutableStateOf(false) }
     var oldPass by remember { mutableStateOf("") }
     var newPass by remember { mutableStateOf("") }
+    var isDeletingAccount by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
 
@@ -2874,12 +2981,37 @@ fun ProfileScreen(
                     Button(
                         onClick = { isChangingPassword = true },
                         colors = ButtonDefaults.buttonColors(containerColor = NDCCharcoal),
-                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Text("ROTATE PASS CODE", fontWeight = FontWeight.Bold)
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
+            }
+
+            // Phone OTP Verification (mNotify) & Account / Privacy Controls
+            item {
+                ProfileOtpVerificationCard(initialPhone = currentUser?.phoneNumber.orEmpty())
+                Spacer(modifier = Modifier.height(16.dp))
+                ProfileAccountActionsSection(
+                    isDeletingAccount = isDeletingAccount,
+                    onConfirmDeleteAccount = {
+                        isDeletingAccount = true
+                        authViewModel.deleteAccount { res ->
+                            isDeletingAccount = false
+                            res.fold(
+                                onSuccess = {
+                                    Toast.makeText(context, "Account deleted successfully.", Toast.LENGTH_LONG).show()
+                                    onAccountDeleted()
+                                },
+                                onFailure = { err ->
+                                    Toast.makeText(context, err.message ?: "Failed to delete account.", Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        }
+                    }
+                )
+                Spacer(modifier = Modifier.height(24.dp))
             }
 
             // Historical Battles logs
@@ -2931,6 +3063,7 @@ fun AdminDashboardScreen(
     val quizzes by quizViewModel.quizzes.collectAsStateWithLifecycle()
     val sponsors by quizViewModel.sponsors.collectAsStateWithLifecycle()
     val announcements by quizViewModel.announcements.collectAsStateWithLifecycle()
+    val bannerSlideSeconds by quizViewModel.bannerSlideSeconds.collectAsStateWithLifecycle()
     val auditLogs by quizViewModel.auditLogs.collectAsStateWithLifecycle()
     var resetTargetUser by remember { mutableStateOf<UserEntity?>(null) }
     var tempPasswordInput by remember { mutableStateOf("") }
@@ -2980,8 +3113,8 @@ fun AdminDashboardScreen(
     var showConfirmClearAuditLogs by remember { mutableStateOf(false) }
 
     var configProvider by remember { mutableStateOf("Firebase") }
-    var configDbUrl by remember { mutableStateOf("https://firestore.googleapis.com/v1/projects/ndc-quiz-android-app/databases/(default)/documents") }
-    var configProjectId by remember { mutableStateOf("ndc-quiz-android-app") }
+    var configDbUrl by remember { mutableStateOf("https://firestore.googleapis.com/v1/projects/gen-lang-client-0029316816/databases/ai-studio-android-ndcghana-47fdac4f-27a4-4d22-82ae-31cb5749a951/documents") }
+    var configProjectId by remember { mutableStateOf("gen-lang-client-0029316816") }
     var isConnected by remember { mutableStateOf(true) }
     
     var addQuizTitle by remember { mutableStateOf("") }
@@ -3004,7 +3137,7 @@ fun AdminDashboardScreen(
     var spLogo by remember { mutableStateOf("") }
 
     val quizImagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         uri?.let {
             addQuizImg = it.toString()
@@ -3012,7 +3145,7 @@ fun AdminDashboardScreen(
     }
 
     val sponsorLogoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         uri?.let {
             spLogo = it.toString()
@@ -3078,7 +3211,7 @@ fun AdminDashboardScreen(
                     .padding(vertical = 10.dp, horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                val tabs = listOf("Analytics", "Quizzes", "Leaderboards", "Banners & Alerts", "Users", "Sponsors & Categories", "Audit Logs", "Database")
+                val tabs = listOf("Analytics", "Quizzes", "Challenges", "Leaderboards", "Banners & Alerts", "SMS & OTP", "Users", "Sponsors & Categories", "Audit Logs", "Database")
                 tabs.forEach { t ->
                     val isSelected = activeAdminTab == t
                     Button(
@@ -4217,7 +4350,7 @@ fun AdminDashboardScreen(
                                                     horizontalArrangement = Arrangement.Center
                                                 ) {
                                                     OutlinedButton(
-                                                        onClick = { quizImagePickerLauncher.launch("image/*") },
+                                                        onClick = { quizImagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = NDCGreen),
                                                         border = BorderStroke(1.dp, NDCGreen),
                                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
@@ -4251,7 +4384,7 @@ fun AdminDashboardScreen(
                                                 Text("No image uploaded", color = Color.Gray, fontSize = 11.sp)
                                                 Spacer(modifier = Modifier.height(6.dp))
                                                 Button(
-                                                    onClick = { quizImagePickerLauncher.launch("image/*") },
+                                                    onClick = { quizImagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                                     colors = ButtonDefaults.buttonColors(containerColor = NDCGreen),
                                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                                     modifier = Modifier.height(30.dp)
@@ -5476,13 +5609,39 @@ fun AdminDashboardScreen(
                         }
                     }
 
+                    "Challenges" -> {
+                        item {
+                            AdminChallengeManagerScreen(
+                                currentAdmin = currentAdmin,
+                                quizzes = quizzes,
+                                users = users,
+                                onAudit = { action, target ->
+                                    quizViewModel.logAdminAction(action, target)
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
+                    }
+
                     "Banners & Alerts" -> {
                         item {
                             AdminBannerManagerForm(
                                 banners = announcements,
                                 state = bannerEditorState,
                                 onStateChange = { bannerEditorState = it },
-                                quizViewModel = quizViewModel
+                                quizViewModel = quizViewModel,
+                                slideIntervalSeconds = bannerSlideSeconds
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
+                    }
+
+                    "SMS & OTP" -> {
+                        item {
+                            AdminSmsManagerScreen(
+                                currentAdmin = currentAdmin,
+                                users = users,
+                                regionsList = authViewModel.regionsList
                             )
                             Spacer(modifier = Modifier.height(24.dp))
                         }
@@ -6018,7 +6177,7 @@ fun AdminDashboardScreen(
                                             horizontalArrangement = Arrangement.Center
                                         ) {
                                             OutlinedButton(
-                                                onClick = { sponsorLogoPickerLauncher.launch("image/*") },
+                                                onClick = { sponsorLogoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = NDCGreen),
                                                 border = BorderStroke(1.dp, NDCGreen)
                                             ) {
@@ -6048,7 +6207,7 @@ fun AdminDashboardScreen(
                                         Text("No logo uploaded yet", color = Color.Gray, fontSize = 12.sp)
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Button(
-                                            onClick = { sponsorLogoPickerLauncher.launch("image/*") },
+                                            onClick = { sponsorLogoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                             colors = ButtonDefaults.buttonColors(containerColor = NDCGreen)
                                         ) {
                                             Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp))

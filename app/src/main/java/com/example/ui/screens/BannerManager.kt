@@ -5,8 +5,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,8 +31,11 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -50,7 +56,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.local.AnnouncementEntity
 import com.example.ui.viewmodel.QuizViewModel
-import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
  * Validates external CTA links so only http/https URLs can be launched.
@@ -248,16 +254,27 @@ fun HomeBannerCard(
 @Composable
 fun HomeBannerCarousel(
     banners: List<AnnouncementEntity>,
+    slideIntervalSeconds: Int = 5,
     modifier: Modifier = Modifier
 ) {
     if (banners.isEmpty()) return
 
+    val safeInterval = if (slideIntervalSeconds <= 0) 0 else slideIntervalSeconds.coerceIn(2, 60)
+    val isAutoSlideActive = banners.size > 1 && safeInterval > 0
     val pagerState = rememberPagerState(pageCount = { banners.size })
+    val progress = remember { Animatable(0f) }
 
-    // Auto-advance every 5.5s when multiple banners exist and user is not dragging
-    LaunchedEffect(banners.size, pagerState.isScrollInProgress) {
-        if (banners.size > 1 && !pagerState.isScrollInProgress) {
-            delay(5_500L)
+    // Keep progress synced with the configured timer; resets cleanly on manual swipe or timer change
+    LaunchedEffect(banners.size, pagerState.currentPage, pagerState.isScrollInProgress, safeInterval) {
+        progress.snapTo(0f)
+        if (isAutoSlideActive && !pagerState.isScrollInProgress) {
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = safeInterval * 1000,
+                    easing = LinearEasing
+                )
+            )
             val nextPage = (pagerState.currentPage + 1) % banners.size
             pagerState.animateScrollToPage(nextPage)
         }
@@ -288,12 +305,44 @@ fun HomeBannerCarousel(
                 )
             }
             if (banners.size > 1) {
-                Text(
-                    text = "${pagerState.currentPage + 1} / ${banners.size}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF94A3B8),
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = if (isAutoSlideActive) NDCGreen.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isAutoSlideActive) NDCGreen.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.18f)
+                        ),
+                        shape = RoundedCornerShape(99.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Timer,
+                                contentDescription = null,
+                                tint = if (isAutoSlideActive) NDCGreen else Color(0xFF94A3B8),
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = if (isAutoSlideActive) "${safeInterval}s" else "Manual",
+                                color = if (isAutoSlideActive) NDCGreen else Color(0xFF94A3B8),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${pagerState.currentPage + 1} / ${banners.size}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF94A3B8),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 
@@ -305,10 +354,33 @@ fun HomeBannerCarousel(
             modifier = Modifier.fillMaxWidth()
         ) { page ->
             val banner = banners[page]
-            HomeBannerCard(
-                banner = banner,
-                badgeText = if (banners.size > 1) "HIGHLIGHT ${page + 1}" else "FEATURED"
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                HomeBannerCard(
+                    banner = banner,
+                    badgeText = if (banners.size > 1) "HIGHLIGHT ${page + 1}" else "FEATURED"
+                )
+                if (isAutoSlideActive && page == pagerState.currentPage) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(Color.White.copy(alpha = 0.16f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(progress.value.coerceIn(0f, 1f))
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(
+                                    Brush.horizontalGradient(listOf(NDCGreen, NDCGold))
+                                )
+                        )
+                    }
+                }
+            }
         }
 
         if (banners.size > 1) {
@@ -381,11 +453,310 @@ fun BannerStatTile(label: String, value: String, accent: Color, modifier: Modifi
 }
 
 @Composable
+private fun BannerTimerControlCard(
+    savedIntervalSeconds: Int,
+    liveBannerCount: Int,
+    onSaveInterval: (Int, (Result<Int>) -> Unit) -> Unit
+) {
+    val context = LocalContext.current
+    val normalizedSaved = if (savedIntervalSeconds <= 0) 0 else savedIntervalSeconds.coerceIn(2, 60)
+    var draftSeconds by remember(normalizedSaved) { mutableIntStateOf(normalizedSaved) }
+    var lastEnabledSeconds by remember { mutableIntStateOf(if (normalizedSaved > 0) normalizedSaved else 5) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val presets = listOf(0, 3, 5, 8, 10, 15, 30)
+    val isEnabled = draftSeconds > 0
+    val hasUnsavedChanges = draftSeconds != normalizedSaved
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
+        border = BorderStroke(1.dp, if (hasUnsavedChanges) NDCGold.copy(alpha = 0.65f) else NDCBorder),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("banner_timer_control_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = NDCGold,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "AUTO-SLIDE TIMER",
+                            color = NDCOffWhite,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            text = "Rotates when 2+ banners are live",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+                Surface(
+                    color = if (isEnabled) NDCGreen.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isEnabled) NDCGreen.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.2f)
+                    ),
+                    shape = RoundedCornerShape(99.dp)
+                ) {
+                    Text(
+                        text = if (isEnabled) "Every ${draftSeconds}s" else "Off (Manual)",
+                        color = if (isEnabled) NDCGreen else Color(0xFFCBD5E1),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            // Enable/Disable Switch
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Enable automatic sliding",
+                    color = NDCOffWhite,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Switch(
+                    checked = isEnabled,
+                    onCheckedChange = { checked ->
+                        draftSeconds = if (checked) lastEnabledSeconds.coerceIn(2, 60) else 0
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = NDCGreen
+                    ),
+                    modifier = Modifier.testTag("banner_timer_enable_switch")
+                )
+            }
+
+            // Quick preset chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                presets.forEach { preset ->
+                    val isSelected = draftSeconds == preset
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            if (preset > 0) lastEnabledSeconds = preset
+                            draftSeconds = preset
+                        },
+                        label = {
+                            Text(
+                                text = if (preset == 0) "Off" else "${preset}s",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = if (preset == 0) NDCRed.copy(alpha = 0.25f) else NDCGreen.copy(alpha = 0.25f),
+                            selectedLabelColor = NDCOffWhite,
+                            containerColor = NDCDarkBg,
+                            labelColor = Color(0xFF94A3B8)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = NDCBorder,
+                            selectedBorderColor = if (preset == 0) NDCRed else NDCGreen
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("banner_timer_preset_$preset")
+                    )
+                }
+            }
+
+            // Fine-tune stepper and slider when enabled
+            if (isEnabled) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Slide Interval",
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    val next = (draftSeconds - 1).coerceAtLeast(2)
+                                    draftSeconds = next
+                                    lastEnabledSeconds = next
+                                },
+                                enabled = draftSeconds > 2,
+                                modifier = Modifier.testTag("banner_timer_decrease_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Remove,
+                                    contentDescription = "Decrease timer by 1 second",
+                                    tint = if (draftSeconds > 2) NDCOffWhite else Color.Gray
+                                )
+                            }
+                            Text(
+                                text = "${draftSeconds}s",
+                                color = NDCGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                            IconButton(
+                                onClick = {
+                                    val next = (draftSeconds + 1).coerceAtMost(60)
+                                    draftSeconds = next
+                                    lastEnabledSeconds = next
+                                },
+                                enabled = draftSeconds < 60,
+                                modifier = Modifier.testTag("banner_timer_increase_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Increase timer by 1 second",
+                                    tint = if (draftSeconds < 60) NDCOffWhite else Color.Gray
+                                )
+                            }
+                        }
+                    }
+
+                    Slider(
+                        value = draftSeconds.coerceIn(2, 30).toFloat(),
+                        onValueChange = { value ->
+                            val rounded = value.roundToInt().coerceIn(2, 30)
+                            draftSeconds = rounded
+                            lastEnabledSeconds = rounded
+                        },
+                        valueRange = 2f..30f,
+                        steps = 27,
+                        colors = SliderDefaults.colors(
+                            thumbColor = NDCGold,
+                            activeTrackColor = NDCGreen,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("banner_timer_slider")
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("2s (Fast)", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text("Up to 60s via +", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text("30s (Slow)", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    }
+                }
+            }
+
+            if (liveBannerCount < 2) {
+                Text(
+                    text = "Tip: You have $liveBannerCount live banner(s). Auto-slide activates automatically once 2 or more banners are live.",
+                    color = NDCGold.copy(alpha = 0.9f),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
+                )
+            }
+
+            Button(
+                onClick = {
+                    isSaving = true
+                    onSaveInterval(draftSeconds) { result ->
+                        isSaving = false
+                        result.fold(
+                            onSuccess = { saved ->
+                                val msg = if (saved == 0) {
+                                    "Banner auto-slide turned off (manual swipe only)."
+                                } else {
+                                    "Banner auto-slide timer set to ${saved}s."
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            },
+                            onFailure = { err ->
+                                Toast.makeText(
+                                    context,
+                                    err.message ?: "Could not save banner timer.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        )
+                    }
+                },
+                enabled = !isSaving,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (hasUnsavedChanges) NDCGreen else NDCSurfaceElevated
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("save_banner_timer_button")
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Saving Timer…", fontWeight = FontWeight.Bold)
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (hasUnsavedChanges) "SAVE SLIDE TIMER" else "TIMER SYNCED (${if (normalizedSaved == 0) "OFF" else "${normalizedSaved}s"})",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun AdminBannerManagerForm(
     banners: List<AnnouncementEntity>,
     state: BannerEditorState,
     onStateChange: (BannerEditorState) -> Unit,
-    quizViewModel: QuizViewModel
+    quizViewModel: QuizViewModel,
+    slideIntervalSeconds: Int = 5
 ) {
     val context = LocalContext.current
     var pendingDeleteBanner by remember { mutableStateOf<AnnouncementEntity?>(null) }
@@ -444,7 +815,7 @@ fun AdminBannerManagerForm(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Create, preview, edit, and toggle banners shown in the Home screen carousel and live broadcast alerts. Changes sync to Firebase for all signed-in users.",
+                text = "Create, preview, edit, set slide timing, and toggle banners shown in the Home screen carousel and live broadcast alerts. Changes sync to Firebase for all signed-in users.",
                 color = Color(0xFF94A3B8),
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp
@@ -461,6 +832,15 @@ fun AdminBannerManagerForm(
             BannerStatTile("Hidden", hiddenCount.toString(), Color(0xFF94A3B8), Modifier.weight(1f))
             BannerStatTile("Images", imageCount.toString(), NDCGold, Modifier.weight(1f))
         }
+
+        // Configurable Carousel Slide Timer
+        BannerTimerControlCard(
+            savedIntervalSeconds = slideIntervalSeconds,
+            liveBannerCount = liveCount,
+            onSaveInterval = { seconds, onDone ->
+                quizViewModel.updateBannerSlideSeconds(seconds, onDone)
+            }
+        )
 
         // Live Preview Card
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

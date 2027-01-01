@@ -17,6 +17,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val USER_ID_KEY = stringPreferencesKey("user_id")
         val IS_DARK_THEME_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("is_dark_theme")
         val IS_ONBOARDED_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("is_onboarded")
+        val BANNER_SLIDE_SECONDS_KEY = androidx.datastore.preferences.core.intPreferencesKey("banner_slide_seconds")
+        const val DEFAULT_BANNER_SLIDE_SECONDS = 5
     }
 
     val userIdFlow: Flow<String?> = dataStore.data.map { preferences ->
@@ -29,6 +31,11 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
 
     val isOnboardedFlow: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[IS_ONBOARDED_KEY] ?: false
+    }
+
+    val bannerSlideSecondsFlow: Flow<Int> = dataStore.data.map { preferences ->
+        val raw = preferences[BANNER_SLIDE_SECONDS_KEY] ?: DEFAULT_BANNER_SLIDE_SECONDS
+        if (raw == 0) 0 else raw.coerceIn(2, 60)
     }
 
     suspend fun saveUserId(userId: String) {
@@ -46,6 +53,13 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
     suspend fun setOnboarded(isOnboarded: Boolean) {
         dataStore.edit { preferences ->
             preferences[IS_ONBOARDED_KEY] = isOnboarded
+        }
+    }
+
+    suspend fun setBannerSlideSeconds(seconds: Int) {
+        val clean = if (seconds <= 0) 0 else seconds.coerceIn(2, 60)
+        dataStore.edit { preferences ->
+            preferences[BANNER_SLIDE_SECONDS_KEY] = clean
         }
     }
 

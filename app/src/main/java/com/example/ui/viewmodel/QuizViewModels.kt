@@ -244,6 +244,21 @@ class AuthViewModel(
         }
     }
 
+    fun deleteAccount(onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            val result = withContext(NonCancellable) {
+                val res = repository.deleteCurrentAccount()
+                if (res.isSuccess) {
+                    userPreferences.clearUserId()
+                }
+                res
+            }
+            _isLoading.value = false
+            onResult(result)
+        }
+    }
+
     fun updateProfile(fullName: String, email: String, region: String, constituency: String, language: String, photo: String) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -336,6 +351,11 @@ class QuizViewModel(
     val quizzes = repository.quizzesFlow.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val sponsors = repository.sponsorsFlow.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val announcements = repository.announcementsFlow.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val bannerSlideSeconds = userPreferences.bannerSlideSecondsFlow.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        UserPreferences.DEFAULT_BANNER_SLIDE_SECONDS
+    )
     val allUsers = repository.allUsersFlow.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val auditLogs = repository.auditLogsFlow.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val attemptsFlow = repository.attemptsFlow
@@ -384,6 +404,13 @@ class QuizViewModel(
     init {
         viewModelScope.launch {
             repository.syncWithRemoteDatabase()
+        }
+        viewModelScope.launch {
+            FirebaseFirestoreSync.bannerSlideSecondsFlow
+                .filterNotNull()
+                .collect { remoteSeconds ->
+                    userPreferences.setBannerSlideSeconds(remoteSeconds)
+                }
         }
     }
 
@@ -834,6 +861,17 @@ class QuizViewModel(
         return repository.getQuestionsForQuiz(quizId)
     }
 
+    suspend fun loadQuestionsForChallenge(quizId: String): List<QuestionEntity> {
+        return if (quizId.isNotBlank()) {
+            repository.getQuestionsForQuizList(quizId).shuffled()
+        } else {
+            val allQuizIds = quizzes.value.map { it.id }
+            allQuizIds.flatMap { id -> repository.getQuestionsForQuizList(id) }
+                .distinctBy { it.questionText.trim().lowercase() }
+                .shuffled()
+        }
+    }
+
     private fun parseCSVLine(line: String): List<String> {
         val result = mutableListOf<String>()
         val cur = StringBuilder()
@@ -920,6 +958,35 @@ class QuizViewModel(
     fun toggleAnnouncementActive(id: String) {
         viewModelScope.launch {
             repository.toggleAnnouncementActive(id)
+        }
+    }
+
+    fun updateBannerSlideSeconds(seconds: Int, onComplete: (Result<Int>) -> Unit = {}) {
+        val clean = if (seconds <= 0) 0 else seconds.coerceIn(2, 60)
+        viewModelScope.launch {
+            try {
+                userPreferences.setBannerSlideSeconds(clean)
+                repository.addAuditLog(
+                    "BANNER_TIMER_UPDATE",
+                    if (clean == 0) "Turned off banner auto-slide (manual only)"
+                    else "Set banner auto-slide timer to ${clean}s"
+                )
+                if (FirebaseFirestoreSync.hasAuthenticatedUser()) {
+                    FirebaseFirestoreSync.pushBannerSlideSeconds(clean)
+                }
+                onComplete(Result.success(clean))
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.e("QuizViewModel", "Failed updating banner timer: ${e.message}", e)
+                onComplete(Result.failure(Exception("Saved locally, but could not sync timer to cloud: ${e.localizedMessage ?: "check connection"}")))
+            }
+        }
+    }
+
+    fun logAdminAction(action: String, target: String) {
+        viewModelScope.launch {
+            repository.addAuditLog(action, target)
         }
     }
 
