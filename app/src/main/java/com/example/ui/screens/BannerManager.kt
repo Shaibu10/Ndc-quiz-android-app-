@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -262,12 +263,14 @@ fun HomeBannerCarousel(
     val safeInterval = if (slideIntervalSeconds <= 0) 0 else slideIntervalSeconds.coerceIn(2, 60)
     val isAutoSlideActive = banners.size > 1 && safeInterval > 0
     val pagerState = rememberPagerState(pageCount = { banners.size })
+    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
     val progress = remember { Animatable(0f) }
 
-    // Keep progress synced with the configured timer; resets cleanly on manual swipe or timer change
-    LaunchedEffect(banners.size, pagerState.currentPage, pagerState.isScrollInProgress, safeInterval) {
+    // Advance smoothly after the configured interval. Keyed on settledPage and isDragged
+    // (NOT isScrollInProgress) so programmatic animateScrollToPage() is never cancelled mid-slide.
+    LaunchedEffect(banners.size, safeInterval, pagerState.settledPage, isDragged) {
         progress.snapTo(0f)
-        if (isAutoSlideActive && !pagerState.isScrollInProgress) {
+        if (isAutoSlideActive && !isDragged) {
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
@@ -275,8 +278,11 @@ fun HomeBannerCarousel(
                     easing = LinearEasing
                 )
             )
-            val nextPage = (pagerState.currentPage + 1) % banners.size
-            pagerState.animateScrollToPage(nextPage)
+            val nextPage = (pagerState.settledPage + 1) % banners.size
+            pagerState.animateScrollToPage(
+                page = nextPage,
+                animationSpec = tween(durationMillis = 480)
+            )
         }
     }
 
@@ -310,10 +316,10 @@ fun HomeBannerCarousel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
-                        color = if (isAutoSlideActive) NDCGreen.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.08f),
+                        color = if (isAutoSlideActive) NDCGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
                         border = BorderStroke(
                             1.dp,
-                            if (isAutoSlideActive) NDCGreen.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.18f)
+                            if (isAutoSlideActive) NDCGreen.copy(alpha = 0.45f) else NDCBorder
                         ),
                         shape = RoundedCornerShape(99.dp)
                     ) {
@@ -325,12 +331,12 @@ fun HomeBannerCarousel(
                             Icon(
                                 imageVector = Icons.Default.Timer,
                                 contentDescription = null,
-                                tint = if (isAutoSlideActive) NDCGreen else Color(0xFF94A3B8),
+                                tint = if (isAutoSlideActive) NDCGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = if (isAutoSlideActive) "${safeInterval}s" else "Manual",
-                                color = if (isAutoSlideActive) NDCGreen else Color(0xFF94A3B8),
+                                color = if (isAutoSlideActive) NDCGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -339,7 +345,7 @@ fun HomeBannerCarousel(
                     Text(
                         text = "${pagerState.currentPage + 1} / ${banners.size}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF94A3B8),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -367,7 +373,7 @@ fun HomeBannerCarousel(
                             .padding(horizontal = 18.dp)
                             .height(3.dp)
                             .clip(RoundedCornerShape(99.dp))
-                            .background(Color.White.copy(alpha = 0.16f))
+                            .background(Color.White.copy(alpha = 0.25f))
                     ) {
                         Box(
                             modifier = Modifier
@@ -403,7 +409,7 @@ fun HomeBannerCarousel(
                             .height(7.dp)
                             .width(width)
                             .clip(CircleShape)
-                            .background(if (isSelected) NDCGold else Color.White.copy(alpha = 0.25f))
+                            .background(if (isSelected) NDCGold else MaterialTheme.colorScheme.outline)
                     )
                 }
             }
@@ -443,7 +449,7 @@ fun BannerStatTile(label: String, value: String, accent: Color, modifier: Modifi
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
-                color = Color(0xFF94A3B8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1
@@ -505,7 +511,7 @@ private fun BannerTimerControlCard(
                         )
                         Text(
                             text = "Rotates when 2+ banners are live",
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -520,7 +526,7 @@ private fun BannerTimerControlCard(
                 ) {
                     Text(
                         text = if (isEnabled) "Every ${draftSeconds}s" else "Off (Manual)",
-                        color = if (isEnabled) NDCGreen else Color(0xFFCBD5E1),
+                        color = if (isEnabled) NDCGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -579,7 +585,7 @@ private fun BannerTimerControlCard(
                             selectedContainerColor = if (preset == 0) NDCRed.copy(alpha = 0.25f) else NDCGreen.copy(alpha = 0.25f),
                             selectedLabelColor = NDCOffWhite,
                             containerColor = NDCDarkBg,
-                            labelColor = Color(0xFF94A3B8)
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
@@ -604,7 +610,7 @@ private fun BannerTimerControlCard(
                     ) {
                         Text(
                             text = "Slide Interval",
-                            color = Color(0xFFCBD5E1),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -661,7 +667,7 @@ private fun BannerTimerControlCard(
                         colors = SliderDefaults.colors(
                             thumbColor = NDCGold,
                             activeTrackColor = NDCGreen,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -672,9 +678,9 @@ private fun BannerTimerControlCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("2s (Fast)", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        Text("Up to 60s via +", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        Text("30s (Slow)", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text("2s (Fast)", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                        Text("Up to 60s via +", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                        Text("30s (Slow)", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                     }
                 }
             }
@@ -714,7 +720,8 @@ private fun BannerTimerControlCard(
                 },
                 enabled = !isSaving,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (hasUnsavedChanges) NDCGreen else NDCSurfaceElevated
+                    containerColor = if (hasUnsavedChanges) NDCGreen else NDCSurfaceElevated,
+                    contentColor = if (hasUnsavedChanges) Color.White else MaterialTheme.colorScheme.onSurface
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -722,25 +729,26 @@ private fun BannerTimerControlCard(
                     .heightIn(min = 48.dp)
                     .testTag("save_banner_timer_button")
             ) {
+                val buttonInk = if (hasUnsavedChanges) Color.White else MaterialTheme.colorScheme.onSurface
                 if (isSaving) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = buttonInk,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Saving Timer…", fontWeight = FontWeight.Bold)
+                    Text("Saving Timer…", color = buttonInk, fontWeight = FontWeight.Bold)
                 } else {
                     Icon(
                         imageVector = Icons.Default.Timer,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = buttonInk,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (hasUnsavedChanges) "SAVE SLIDE TIMER" else "TIMER SYNCED (${if (normalizedSaved == 0) "OFF" else "${normalizedSaved}s"})",
-                        color = Color.White,
+                        color = buttonInk,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
                     )
@@ -816,7 +824,7 @@ fun AdminBannerManagerForm(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Create, preview, edit, set slide timing, and toggle banners shown in the Home screen carousel and live broadcast alerts. Changes sync to Firebase for all signed-in users.",
-                color = Color(0xFF94A3B8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp
             )
@@ -829,7 +837,7 @@ fun AdminBannerManagerForm(
         ) {
             BannerStatTile("Total", banners.size.toString(), NDCOffWhite, Modifier.weight(1f))
             BannerStatTile("Live", liveCount.toString(), NDCGreen, Modifier.weight(1f))
-            BannerStatTile("Hidden", hiddenCount.toString(), Color(0xFF94A3B8), Modifier.weight(1f))
+            BannerStatTile("Hidden", hiddenCount.toString(), MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
             BannerStatTile("Images", imageCount.toString(), NDCGold, Modifier.weight(1f))
         }
 
@@ -846,7 +854,7 @@ fun AdminBannerManagerForm(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = "LIVE HOME PAGE PREVIEW",
-                color = Color(0xFFB8C7DC),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
@@ -1035,7 +1043,7 @@ fun AdminBannerManagerForm(
                     placeholder = { Text("https://example.com/details") },
                     singleLine = true,
                     isError = linkError != null,
-                    supportingText = linkError?.let { msg -> { Text(msg, color = Color(0xFFFCA5A5)) } },
+                    supportingText = linkError?.let { msg -> { Text(msg, color = NDCRed) } },
                     leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, tint = NDCGold) },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().testTag("banner_link_url_input"),
@@ -1076,7 +1084,7 @@ fun AdminBannerManagerForm(
                         Text("Visible on Home Screen", color = NDCOffWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             text = if (state.active) "Live immediately for users" else "Saved as hidden draft",
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -1209,11 +1217,11 @@ fun AdminBannerManagerForm(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(Icons.Default.Campaign, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(32.dp))
+                    Icon(Icons.Default.Campaign, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = if (banners.isEmpty()) "No home banners yet. Create your first banner above." else "No banners match the '${state.filter}' filter.",
-                        color = Color(0xFF94A3B8),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                 }
@@ -1273,7 +1281,7 @@ fun AdminBannerManagerForm(
                                     ) {
                                         Text(
                                             text = if (banner.active) "LIVE" else "HIDDEN",
-                                            color = if (banner.active) NDCGreen else Color(0xFF94A3B8),
+                                            color = if (banner.active) NDCGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -1282,7 +1290,7 @@ fun AdminBannerManagerForm(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = banner.content,
-                                    color = Color(0xFFB8C7DC),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.5.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -1345,7 +1353,7 @@ fun AdminBannerManagerForm(
                                 Icon(
                                     imageVector = if (banner.active) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                     contentDescription = if (banner.active) "Hide banner" else "Show banner",
-                                    tint = if (banner.active) NDCGreen else Color(0xFF94A3B8),
+                                    tint = if (banner.active) NDCGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -1370,7 +1378,7 @@ fun AdminBannerManagerForm(
             text = {
                 Text(
                     "Remove \"${target.title}\" from the Home screen and broadcast alerts?",
-                    color = Color(0xFFB8C7DC),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
             },

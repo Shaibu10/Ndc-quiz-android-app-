@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.QuizEntity
+import com.example.data.local.SponsorEntity
 import com.example.data.local.UserEntity
 import com.example.data.remote.ChallengeCloudStore
 import com.example.data.remote.ChallengeEntity
@@ -53,6 +54,7 @@ import java.util.UUID
 fun AdminChallengeManagerScreen(
     currentAdmin: UserEntity?,
     quizzes: List<QuizEntity>,
+    sponsors: List<SponsorEntity>,
     users: List<UserEntity>,
     onAudit: (action: String, target: String) -> Unit
 ) {
@@ -72,9 +74,12 @@ fun AdminChallengeManagerScreen(
     var gameType by remember { mutableStateOf(ChallengeGameType.CONSTITUENCY_CLASH) }
     var prizeText by remember { mutableStateOf("") }
     var sponsorName by remember { mutableStateOf("") }
+    var isCustomSponsor by remember { mutableStateOf(false) }
+    var sponsorDropdownExpanded by remember { mutableStateOf(false) }
     var durationSeconds by remember { mutableStateOf("90") }
     var maxAttempts by remember { mutableStateOf("3") }
-    var windowDays by remember { mutableIntStateOf(7) }
+    var windowUnit by remember { mutableStateOf("Days") } // "Hours" or "Days"
+    var windowValueInput by remember { mutableStateOf("7") }
     var selectedQuizId by remember { mutableStateOf("") }
     var quizDropdownExpanded by remember { mutableStateOf(false) }
     var active by remember { mutableStateOf(true) }
@@ -96,9 +101,12 @@ fun AdminChallengeManagerScreen(
         gameType = ChallengeGameType.CONSTITUENCY_CLASH
         prizeText = ""
         sponsorName = ""
+        isCustomSponsor = false
+        sponsorDropdownExpanded = false
         durationSeconds = "90"
         maxAttempts = "3"
-        windowDays = 7
+        windowUnit = "Days"
+        windowValueInput = "7"
         selectedQuizId = ""
         active = true
         milestones = emptyList()
@@ -132,7 +140,7 @@ fun AdminChallengeManagerScreen(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Schedule Constituency Clash or Timeline Builder events, track live entries, publish Top 3 winners to the Hall of Fame, and congratulate winners via mNotify SMS.",
-                color = Color(0xFF94A3B8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp
             )
@@ -207,7 +215,7 @@ fun AdminChallengeManagerScreen(
                                 selectedContainerColor = if (type == ChallengeGameType.TIMELINE_BUILDER) NDCGold.copy(alpha = 0.25f) else NDCGreen.copy(alpha = 0.25f),
                                 selectedLabelColor = NDCOffWhite,
                                 containerColor = NDCDarkBg,
-                                labelColor = Color(0xFF94A3B8)
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         )
@@ -236,24 +244,92 @@ fun AdminChallengeManagerScreen(
                     colors = fieldColors
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = prizeText,
+                    onValueChange = { prizeText = it.take(200) },
+                    label = { Text("Prize / Award") },
+                    placeholder = { Text("GH₵500 + Badge") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = fieldColors
+                )
+
+                // Registered Sponsor Picker (plus None or Custom)
+                val sponsorDisplayLabel = when {
+                    isCustomSponsor -> "Custom Sponsor"
+                    sponsorName.isBlank() -> "No Sponsor"
+                    else -> sponsorName
+                }
+                ExposedDropdownMenuBox(
+                    expanded = sponsorDropdownExpanded,
+                    onExpandedChange = { sponsorDropdownExpanded = !sponsorDropdownExpanded }
+                ) {
                     OutlinedTextField(
-                        value = prizeText,
-                        onValueChange = { prizeText = it.take(200) },
-                        label = { Text("Prize / Award") },
-                        placeholder = { Text("GH₵500 + Badge") },
-                        singleLine = true,
+                        value = sponsorDisplayLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Sponsor (Pick Registered Sponsor)") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sponsorDropdownExpanded) },
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("admin_challenge_sponsor_dropdown"),
                         colors = fieldColors
                     )
+                    ExposedDropdownMenu(
+                        expanded = sponsorDropdownExpanded,
+                        onDismissRequest = { sponsorDropdownExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("No Sponsor") },
+                            onClick = {
+                                isCustomSponsor = false
+                                sponsorName = ""
+                                sponsorDropdownExpanded = false
+                            }
+                        )
+                        sponsors.forEach { sp ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        sp.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                onClick = {
+                                    isCustomSponsor = false
+                                    sponsorName = sp.name
+                                    sponsorDropdownExpanded = false
+                                }
+                            )
+                        }
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Custom Sponsor (type manually)…") },
+                            onClick = {
+                                isCustomSponsor = true
+                                if (sponsors.any { it.name.equals(sponsorName, ignoreCase = true) }) {
+                                    sponsorName = ""
+                                }
+                                sponsorDropdownExpanded = false
+                            }
+                        )
+                    }
+                }
+                if (isCustomSponsor) {
                     OutlinedTextField(
                         value = sponsorName,
                         onValueChange = { sponsorName = it.take(160) },
-                        label = { Text("Sponsor") },
+                        label = { Text("Custom Sponsor Name") },
+                        placeholder = { Text("Enter sponsor name") },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_challenge_custom_sponsor_input"),
                         colors = fieldColors
                     )
                 }
@@ -281,19 +357,95 @@ fun AdminChallengeManagerScreen(
                     )
                 }
 
-                // Active Window Presets
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Challenge Window (Starts Now)", color = Color(0xFFCBD5E1), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                // Active Window (Hours or Days + presets + custom input)
+                val parsedWindowVal = (windowValueInput.toIntOrNull() ?: 1).let {
+                    if (windowUnit == "Hours") it.coerceIn(1, 720) else it.coerceIn(1, 90)
+                }
+                val windowUnitLabel = if (windowUnit == "Hours") {
+                    if (parsedWindowVal == 1) "hour" else "hours"
+                } else {
+                    if (parsedWindowVal == 1) "day" else "days"
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Challenge Window (Starts Now)",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "$parsedWindowVal $windowUnitLabel",
+                            color = NDCGold,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("Hours", "Days").forEach { unit ->
+                            val selected = windowUnit == unit
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    if (windowUnit != unit) {
+                                        windowUnit = unit
+                                        windowValueInput = if (unit == "Hours") "6" else "7"
+                                    }
+                                },
+                                label = { Text(unit, fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = NDCGreen.copy(alpha = 0.28f),
+                                    selectedLabelColor = NDCOffWhite,
+                                    containerColor = NDCDarkBg,
+                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("admin_challenge_unit_${unit.lowercase()}")
+                            )
+                        }
+                        OutlinedTextField(
+                            value = windowValueInput,
+                            onValueChange = { raw ->
+                                if (raw.length <= 3 && raw.all(Char::isDigit)) {
+                                    windowValueInput = raw
+                                }
+                            },
+                            label = { Text(windowUnit) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("admin_challenge_window_value_input"),
+                            colors = fieldColors
+                        )
+                    }
+
+                    val presets = if (windowUnit == "Hours") listOf(1, 2, 4, 6, 12, 24, 48) else listOf(1, 3, 7, 14, 30)
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf(1, 3, 7, 14, 30).forEach { days ->
+                        presets.forEach { preset ->
+                            val suffix = if (windowUnit == "Hours") "h" else "d"
                             FilterChip(
-                                selected = windowDays == days,
-                                onClick = { windowDays = days },
-                                label = { Text("${days}d", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                selected = parsedWindowVal == preset,
+                                onClick = { windowValueInput = preset.toString() },
+                                label = { Text("$preset$suffix", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("admin_challenge_preset_${preset}$suffix")
                             )
                         }
                     }
@@ -506,7 +658,14 @@ fun AdminChallengeManagerScreen(
                         val dur = (durationSeconds.toIntOrNull() ?: 90).coerceIn(15, 600)
                         val tries = (maxAttempts.toIntOrNull() ?: 3).coerceIn(0, 100)
                         val startMs = System.currentTimeMillis()
-                        val endMs = startMs + windowDays.toLong() * 24L * 60L * 60L * 1000L
+                        val amount = (windowValueInput.toIntOrNull() ?: 1).let {
+                            if (windowUnit == "Hours") it.coerceIn(1, 720) else it.coerceIn(1, 90)
+                        }
+                        val endMs = if (windowUnit == "Hours") {
+                            startMs + amount.toLong() * 60L * 60L * 1000L
+                        } else {
+                            startMs + amount.toLong() * 24L * 60L * 60L * 1000L
+                        }
                         val target = ChallengeEntity(
                             id = editingId ?: "chg_${UUID.randomUUID().toString().replace("-", "").take(12)}",
                             title = cleanTitle,
@@ -567,7 +726,7 @@ fun AdminChallengeManagerScreen(
             ) {
                 Text(
                     "No challenges scheduled yet. Create your first Constituency Clash or Timeline Builder above.",
-                    color = Color(0xFF94A3B8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(18.dp)
                 )
@@ -592,7 +751,7 @@ fun AdminChallengeManagerScreen(
                                 Text(ch.title, color = NDCOffWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text(
                                     "${ChallengeGameType.displayName(ch.gameType)} • ${entriesForCh.size} plays • ${if (ch.finalized) "Finalized" else formatChallengeCountdown(ch.endTimeMillis)}",
-                                    color = Color(0xFF94A3B8),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.sp
                                 )
                             }
@@ -616,8 +775,21 @@ fun AdminChallengeManagerScreen(
                                     gameType = ch.gameType
                                     prizeText = ch.prizeText
                                     sponsorName = ch.sponsorName
+                                    sponsorDropdownExpanded = false
+                                    isCustomSponsor = ch.sponsorName.isNotBlank() &&
+                                        sponsors.none { it.name.equals(ch.sponsorName, ignoreCase = true) }
                                     durationSeconds = ch.durationSeconds.toString()
                                     maxAttempts = ch.maxAttempts.toString()
+                                    val durationMs = (ch.endTimeMillis - ch.startTimeMillis).coerceAtLeast(3_600_000L)
+                                    val dayMs = 86_400_000L
+                                    val hourMs = 3_600_000L
+                                    if (durationMs >= dayMs && durationMs % dayMs == 0L) {
+                                        windowUnit = "Days"
+                                        windowValueInput = (durationMs / dayMs).coerceIn(1L, 90L).toString()
+                                    } else {
+                                        windowUnit = "Hours"
+                                        windowValueInput = ((durationMs + hourMs - 1L) / hourMs).coerceIn(1L, 720L).toString()
+                                    }
                                     selectedQuizId = ch.quizId
                                     active = ch.active
                                     milestones = ch.timelineItems
@@ -637,9 +809,9 @@ fun AdminChallengeManagerScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = com.example.ui.theme.LocalAppExtraColors.current.onGold, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("FINALIZE & AWARD TOP ${minOf(3, bestRanked.size)} WINNERS", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                Text("FINALIZE & AWARD TOP ${minOf(3, bestRanked.size)} WINNERS", color = com.example.ui.theme.LocalAppExtraColors.current.onGold, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                             }
                         }
 
@@ -659,7 +831,7 @@ fun AdminChallengeManagerScreen(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text("#${w.rank} ${w.userFullName} (${w.score} pts)", color = NDCGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                            Text(w.prizeText, color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+                                            Text(w.prizeText, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.5.sp)
                                         }
                                         if (userPhone.isNotBlank() && MnotifySmsService.isConfigured()) {
                                             OutlinedButton(

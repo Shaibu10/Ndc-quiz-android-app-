@@ -26,7 +26,7 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
     }
 
     val isDarkThemeFlow: Flow<Boolean> = dataStore.data.map { preferences ->
-        preferences[IS_DARK_THEME_KEY] ?: true // Default to true (dark theme)
+        preferences[IS_DARK_THEME_KEY] ?: false // Default to Light theme
     }
 
     val isOnboardedFlow: Flow<Boolean> = dataStore.data.map { preferences ->

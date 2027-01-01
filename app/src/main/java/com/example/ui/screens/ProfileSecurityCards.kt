@@ -72,7 +72,7 @@ fun ProfileOtpVerificationCard(
                 )
                 Text(
                     text = if (isVerified) "Phone Verified (mNotify OTP)" else "Verify Phone with OTP",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
@@ -84,7 +84,7 @@ fun ProfileOtpVerificationCard(
                 } else {
                     "SMS OTP gateway is awaiting configuration (MNOTIFY_API_KEY in AI Studio Secrets)."
                 },
-                color = Color.LightGray,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp
             )
 
@@ -100,12 +100,12 @@ fun ProfileOtpVerificationCard(
                         .fillMaxWidth()
                         .testTag("profile_otp_phone_input"),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                         focusedBorderColor = NDCGold,
-                        unfocusedBorderColor = Color.Gray.copy(alpha = 0.5f),
+                        unfocusedBorderColor = NDCBorder,
                         focusedLabelColor = NDCGold,
-                        unfocusedLabelColor = Color.LightGray
+                        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -172,12 +172,12 @@ fun ProfileOtpVerificationCard(
                             .fillMaxWidth()
                             .testTag("profile_otp_code_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                             focusedBorderColor = NDCGreen,
-                            unfocusedBorderColor = Color.Gray.copy(alpha = 0.5f),
+                            unfocusedBorderColor = NDCBorder,
                             focusedLabelColor = NDCGreen,
-                            unfocusedLabelColor = Color.LightGray
+                            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -204,7 +204,7 @@ fun ProfileOtpVerificationCard(
                             .heightIn(min = 48.dp)
                             .testTag("profile_verify_otp_button")
                     ) {
-                        Text("VERIFY CODE", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("VERIFY CODE", color = com.example.ui.theme.LocalAppExtraColors.current.onGold, fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
@@ -255,8 +255,8 @@ fun ProfileAccountActionsSection(
     ) {
         OutlinedButton(
             onClick = { showPrivacyDialog = true },
-            border = BorderStroke(1.dp, Color.Gray.copy(alpha = 0.6f)),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+            border = BorderStroke(1.dp, NDCBorder),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -298,7 +298,7 @@ fun ProfileAccountActionsSection(
             onDismissRequest = { showPrivacyDialog = false },
             containerColor = NDCCharcoal,
             title = {
-                Text("Privacy Policy & Data Summary", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Privacy Policy & Data Summary", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             },
             text = {
                 Column(
@@ -313,7 +313,7 @@ fun ProfileAccountActionsSection(
                     )
                     Text(
                         "We store your name, email address, optional phone number, region, constituency, quiz attempts, and leaderboard scores to run quizzes and display rankings.",
-                        color = Color.LightGray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                     Text(
@@ -324,7 +324,7 @@ fun ProfileAccountActionsSection(
                     )
                     Text(
                         "Google Sign-In and account data are securely handled with Firebase Authentication and Cloud Firestore with per-user access controls.",
-                        color = Color.LightGray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                     Text(
@@ -335,7 +335,7 @@ fun ProfileAccountActionsSection(
                     )
                     Text(
                         "When you request a verification code or an administrator sends an approved announcement, your phone number is transmitted over HTTPS to mNotify solely to deliver that SMS. OTP codes are never stored in plaintext.",
-                        color = Color.LightGray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                     Text(
@@ -346,7 +346,7 @@ fun ProfileAccountActionsSection(
                     )
                     Text(
                         "You may delete your account at any time using 'DELETE MY ACCOUNT' on this screen. Deletion removes your profile from Cloud Firestore, your authentication record, and cached local profile data.",
-                        color = Color.LightGray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                 }
@@ -373,7 +373,7 @@ fun ProfileAccountActionsSection(
             text = {
                 Text(
                     "This permanently removes your profile from the cloud, signs you out, and clears your local account data. This action cannot be undone.",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
             },
@@ -396,7 +396,7 @@ fun ProfileAccountActionsSection(
                     onClick = { showDeleteConfirm = false },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("CANCEL", color = Color.LightGray)
+                    Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )

@@ -97,7 +97,7 @@ fun ChallengesHubScreen(
                         )
                         Text(
                             text = "Constituency Clash & Timeline Builder",
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -143,7 +143,7 @@ fun ChallengesHubScreen(
                                 text = label,
                                 fontSize = 12.sp,
                                 fontWeight = if (selectedTab == idx) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selectedTab == idx) NDCGold else Color(0xFF94A3B8),
+                                color = if (selectedTab == idx) NDCGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -215,7 +215,7 @@ fun ChallengesHubScreen(
                             if (closedChallenges.isNotEmpty()) {
                                 item {
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    SectionHeader("COMPLETED & CLOSED", Color(0xFF94A3B8))
+                                    SectionHeader("COMPLETED & CLOSED", MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 items(closedChallenges, key = { it.id }) { ch ->
                                     val userAttempts = allEntries.count {
@@ -227,7 +227,7 @@ fun ChallengesHubScreen(
                                     ChallengeCard(
                                         challenge = ch,
                                         statusLabel = if (ch.finalized) "WINNERS AWARDED" else "ENDED",
-                                        statusColor = if (ch.finalized) NDCGold else Color(0xFF94A3B8),
+                                        statusColor = if (ch.finalized) NDCGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                         attemptsUsed = userAttempts,
                                         topScore = topScore,
                                         canPlay = false,
@@ -273,7 +273,7 @@ fun ChallengesHubScreen(
                                         )
                                         Text(
                                             text = "Every challenge you play adds points straight to your Region and Constituency total.",
-                                            color = Color(0xFF94A3B8),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 11.5.sp
                                         )
                                     }
@@ -370,9 +370,9 @@ fun ChallengesHubScreen(
                                         text = "#${idx + 1}",
                                         color = when (idx) {
                                             0 -> NDCGold
-                                            1 -> Color(0xFFCBD5E1)
+                                            1 -> Color(0xFF64748B)
                                             2 -> Color(0xFFCD7F32)
-                                            else -> Color(0xFF94A3B8)
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                                         },
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
@@ -388,7 +388,7 @@ fun ChallengesHubScreen(
                                         )
                                         Text(
                                             text = listOf(entry.region, entry.constituency).filter { it.isNotBlank() }.joinToString(" • "),
-                                            color = Color(0xFF94A3B8),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 10.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -397,7 +397,7 @@ fun ChallengesHubScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text("${entry.score} pts", color = NDCGreen, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                                    Text("${entry.timeUsedSeconds}s", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                                    Text("${entry.timeUsedSeconds}s", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                                 }
                             }
                         }
@@ -503,7 +503,7 @@ private fun ChallengeCard(
                 if (challenge.description.isNotBlank()) {
                     Text(
                         text = challenge.description,
-                        color = Color(0xFFCBD5E1),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         maxLines = 3,
@@ -555,15 +555,15 @@ private fun ChallengeCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
-                    Text("${challenge.durationSeconds}s", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    Text("${challenge.durationSeconds}s", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 }
                 val attemptsText = if (challenge.maxAttempts == 0) {
                     "Attempts: $attemptsUsed / Unlimited"
                 } else {
                     "Attempts: $attemptsUsed / ${challenge.maxAttempts}"
                 }
-                Text(attemptsText, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                Text(attemptsText, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 if (topScore != null) {
                     Text("Best: $topScore pts", color = NDCGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
@@ -625,12 +625,12 @@ private fun RegionStandingCard(
 ) {
     val accent = when (rank) {
         1 -> NDCGold
-        2 -> Color(0xFFCBD5E1)
+        2 -> Color(0xFF64748B)
         3 -> Color(0xFFCD7F32)
         else -> NDCGreen
     }
     Card(
-        colors = CardDefaults.cardColors(containerColor = if (highlight) Color(0xFF122C24) else NDCCharcoal),
+        colors = CardDefaults.cardColors(containerColor = if (highlight) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else NDCCharcoal),
         border = BorderStroke(1.dp, if (highlight) NDCGreen else NDCBorder),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth()
@@ -665,7 +665,7 @@ private fun RegionStandingCard(
                         Text(
                             text = "${standing.entryCount} plays" +
                                 if (standing.topConstituency.isNotBlank()) " • Lead: ${standing.topConstituency}" else "",
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -682,7 +682,7 @@ private fun RegionStandingCard(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(Color.White.copy(alpha = 0.1f))
+                    .background(MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Box(
                     modifier = Modifier
@@ -700,7 +700,7 @@ private fun RegionStandingCard(
 private fun WinnerHallOfFameCard(winner: ChallengeWinner) {
     val rankColor = when (winner.rank) {
         1 -> NDCGold
-        2 -> Color(0xFFCBD5E1)
+        2 -> Color(0xFF64748B)
         3 -> Color(0xFFCD7F32)
         else -> NDCGreen
     }
@@ -749,7 +749,7 @@ private fun WinnerHallOfFameCard(winner: ChallengeWinner) {
                 )
                 Text(
                     text = listOf(winner.region, winner.constituency, dateLabel).filter { it.isNotBlank() }.joinToString(" • "),
-                    color = Color(0xFF94A3B8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 10.5.sp
                 )
                 if (winner.prizeText.isNotBlank()) {
@@ -763,7 +763,7 @@ private fun WinnerHallOfFameCard(winner: ChallengeWinner) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("${winner.score}", color = NDCGold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("PTS", color = Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("PTS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -790,7 +790,7 @@ private fun EmptyChallengesCard(
         ) {
             Icon(icon, contentDescription = null, tint = NDCGold.copy(alpha = 0.8f), modifier = Modifier.size(40.dp))
             Text(title, color = NDCOffWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
-            Text(subtitle, color = Color(0xFF94A3B8), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp)
         }
     }
 }

@@ -69,32 +69,70 @@ import androidx.credentials.CredentialManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// NDC Brand Colors (aligned with obsidian-emerald Theme.kt)
-val NDCGreen = Color(0xFF008F3C)          // Vibrant NDC Emerald
-val NDCRed = Color(0xFFE02D37)            // Bold NDC Crimson
-val NDCOffWhite = Color(0xFFF8FAFC)
-val NDCCharcoal = Color(0xFF111B2E)       // Elevated slate card surface
-val NDCSurfaceElevated = Color(0xFF192740)// Elevated input / chip surface
-val NDCDarkBg = Color(0xFF070D19)         // Deep obsidian navy background
-val NDCGold = Color(0xFFF5C518)           // Victory gold accent
-val NDCBorder = Color(0xFF283A5A)         // Crisp subtle slate border
+// NDC Brand Colors — Theme-Aware Semantic Tokens (Light default + refined Dark mode)
+val NDCGreen: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = com.example.ui.theme.LocalAppExtraColors.current.brandGreen
 
-fun Modifier.atmosphericBackdrop(): Modifier = this.drawBehind {
-    drawRect(color = NDCDarkBg)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(NDCGreen.copy(alpha = 0.22f), Color.Transparent),
-            center = Offset(size.width * 0.12f, size.height * 0.08f),
-            radius = size.maxDimension * 0.58f
+val NDCRed: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = com.example.ui.theme.LocalAppExtraColors.current.brandRed
+
+val NDCOffWhite: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.colorScheme.onBackground
+
+val NDCCharcoal: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.colorScheme.surface
+
+val NDCSurfaceElevated: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.colorScheme.surfaceVariant
+
+val NDCDarkBg: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.colorScheme.background
+
+val NDCGold: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = com.example.ui.theme.LocalAppExtraColors.current.brandGold
+
+val NDCBorder: Color
+    @Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.colorScheme.outline
+
+@Composable
+fun Modifier.atmosphericBackdrop(): Modifier {
+    val bgColor = MaterialTheme.colorScheme.background
+    val extra = com.example.ui.theme.LocalAppExtraColors.current
+    val primaryGlow = extra.heroGlowPrimary
+    val accentGlow = extra.heroGlowAccent
+    return this.drawBehind {
+        drawRect(color = bgColor)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(primaryGlow, Color.Transparent),
+                center = Offset(size.width * 0.10f, size.height * 0.06f),
+                radius = size.maxDimension * 0.62f
+            )
         )
-    )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(NDCGold.copy(alpha = 0.10f), Color.Transparent),
-            center = Offset(size.width * 0.92f, size.height * 0.88f),
-            radius = size.maxDimension * 0.50f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(accentGlow, Color.Transparent),
+                center = Offset(size.width * 0.92f, size.height * 0.88f),
+                radius = size.maxDimension * 0.54f
+            )
         )
-    )
+    }
 }
 
 @Composable
@@ -225,7 +263,7 @@ fun OnboardingScreen(
                     authViewModel.completeOnboarding()
                     onOnboardingFinished()
                 }) {
-                    Text("SKIP", color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                    Text("SKIP", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -258,7 +296,7 @@ fun OnboardingScreen(
                                 Text(
                                     "Join the NDC Quiz App league. Test your knowledge of Ghana's progressive party history and democratic milestones.",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = Color(0xFF94A3B8),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -283,7 +321,7 @@ fun OnboardingScreen(
                                 Text(
                                     "Pick a category, unlock private quizzes with an access code, and beat the countdown timer with built-in fair-play checks.",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = Color(0xFF94A3B8),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -308,7 +346,7 @@ fun OnboardingScreen(
                                 Text(
                                     "Earn points, represent your region and constituency, and compete for top honors and sponsored prizes.",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = Color(0xFF94A3B8),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -417,7 +455,7 @@ fun LoginScreen(
             Text(
                 text = "Sign in to continue to the quiz arena",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF94A3B8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp)
             )
 
@@ -449,7 +487,7 @@ fun LoginScreen(
                             focusedBorderColor = NDCGreen,
                             unfocusedBorderColor = NDCBorder,
                             focusedLabelColor = NDCGold,
-                            unfocusedLabelColor = Color(0xFF94A3B8)
+                            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
 
@@ -468,7 +506,7 @@ fun LoginScreen(
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                     contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                                    tint = Color(0xFF94A3B8)
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         },
@@ -481,7 +519,7 @@ fun LoginScreen(
                             focusedBorderColor = NDCGreen,
                             unfocusedBorderColor = NDCBorder,
                             focusedLabelColor = NDCGold,
-                            unfocusedLabelColor = Color(0xFF94A3B8)
+                            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
 
@@ -528,9 +566,12 @@ fun LoginScreen(
                             Checkbox(
                                 checked = rememberMe,
                                 onCheckedChange = { rememberMe = it },
-                                colors = CheckboxDefaults.colors(checkedColor = NDCGreen, uncheckedColor = Color.White)
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = NDCGreen,
+                                    uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             )
-                            Text("Remember Me", color = Color.White, fontSize = 14.sp)
+                            Text("Remember Me", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                         }
                         TextButton(
                             onClick = {
@@ -594,14 +635,14 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            HorizontalDivider(modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.2f))
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = NDCBorder)
                             Text(
                                 text = "  OR  ",
-                                color = Color.LightGray,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
-                            HorizontalDivider(modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.2f))
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = NDCBorder)
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -631,7 +672,7 @@ fun LoginScreen(
                                 authViewModel.setAuthError(null)
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            contentColor = Color.White
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         )
 
                         authStatus?.let { statusMsg ->
@@ -678,7 +719,7 @@ fun LoginScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "Enter your email address to request a password reset link. If you sign in with Google, use Sign in with Google instead. For phone or locally created accounts, ask a Super Admin to set a temporary password in the Admin Portal.",
-                        color = Color.LightGray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
@@ -699,8 +740,8 @@ fun LoginScreen(
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = NDCDarkBg,
                             unfocusedContainerColor = NDCDarkBg,
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
                     resetFeedback?.let { message ->
@@ -759,7 +800,7 @@ fun LoginScreen(
                     onClick = { showForgotPasswordDialog = false },
                     enabled = !isSendingReset
                 ) {
-                    Text("CLOSE", color = Color.LightGray)
+                    Text("CLOSE", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -807,7 +848,7 @@ fun RegisterScreen(
             Text(
                 "Join NDC Quiz App today",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF94A3B8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
 
@@ -846,7 +887,7 @@ fun RegisterScreen(
                         modifier = Modifier.fillMaxWidth().testTag("reg_name"),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
 
@@ -860,7 +901,7 @@ fun RegisterScreen(
                         modifier = Modifier.fillMaxWidth().testTag("reg_email"),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
 
@@ -875,7 +916,7 @@ fun RegisterScreen(
                         modifier = Modifier.fillMaxWidth().testTag("reg_phone"),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
 
@@ -885,7 +926,7 @@ fun RegisterScreen(
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { dropdownExpanded = true },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                             modifier = Modifier.fillMaxWidth().height(56.dp)
                         ) {
                             Row(
@@ -893,7 +934,7 @@ fun RegisterScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(region.ifEmpty { "Select Region" }, color = Color.White)
+                                Text(region.ifEmpty { "Select Region" }, color = MaterialTheme.colorScheme.onSurface)
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
                         }
@@ -904,7 +945,7 @@ fun RegisterScreen(
                         ) {
                             regionsList.forEach { r ->
                                 DropdownMenuItem(
-                                    text = { Text(r, color = Color.White) },
+                                    text = { Text(r, color = MaterialTheme.colorScheme.onSurface) },
                                     onClick = {
                                         authViewModel.regRegion.value = r
                                         dropdownExpanded = false
@@ -924,7 +965,7 @@ fun RegisterScreen(
                         modifier = Modifier.fillMaxWidth().testTag("reg_constituency"),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
 
@@ -939,7 +980,7 @@ fun RegisterScreen(
                         modifier = Modifier.fillMaxWidth().testTag("reg_password"),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
 
@@ -1022,8 +1063,8 @@ fun HomeScreen(
                         selectedIconColor = NDCGold,
                         selectedTextColor = NDCOffWhite,
                         indicatorColor = NDCGreen.copy(alpha = 0.24f),
-                        unselectedIconColor = Color(0xFF8DA0BC),
-                        unselectedTextColor = Color(0xFF8DA0BC)
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     NavigationBarItem(
                         selected = activeTab == "Quizzes",
@@ -1113,37 +1154,60 @@ fun HomeScreen(
                             }
                         }
 
-                        val logoutScope = rememberCoroutineScope()
-                        val logoutCredentialManager = remember(context) { CredentialManager.create(context) }
-                        Surface(
-                            color = NDCRed.copy(alpha = 0.14f),
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, NDCRed.copy(alpha = 0.35f))
+                        val isDarkTheme by quizViewModel.isDarkTheme.collectAsStateWithLifecycle()
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(
-                                onClick = {
-                                    signOutFromGoogle(
-                                        credentialManager = logoutCredentialManager,
-                                        scope = logoutScope,
-                                        beforeSignOut = {
-                                            com.example.data.remote.FirebaseFirestoreSync.stopRealtimeSync()
-                                        },
-                                        onSignOutComplete = {
-                                            authViewModel.logout {
-                                                navController.navigate("login") {
-                                                    popUpTo("home") { inclusive = true }
-                                                }
-                                            }
-                                        }
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, NDCBorder)
+                            ) {
+                                IconButton(
+                                    onClick = { quizViewModel.toggleDarkTheme() },
+                                    modifier = Modifier.testTag("home_theme_toggle_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                        contentDescription = if (isDarkTheme) "Switch to Light Mode" else "Switch to Dark Mode",
+                                        tint = NDCGold,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
+                            }
+                            val logoutScope = rememberCoroutineScope()
+                            val logoutCredentialManager = remember(context) { CredentialManager.create(context) }
+                            Surface(
+                                color = NDCRed.copy(alpha = 0.12f),
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, NDCRed.copy(alpha = 0.35f))
                             ) {
-                                Icon(
-                                    Icons.Default.Logout,
-                                    contentDescription = "Logout",
-                                    tint = NDCRed,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                IconButton(
+                                    onClick = {
+                                        signOutFromGoogle(
+                                            credentialManager = logoutCredentialManager,
+                                            scope = logoutScope,
+                                            beforeSignOut = {
+                                                com.example.data.remote.FirebaseFirestoreSync.stopRealtimeSync()
+                                            },
+                                            onSignOutComplete = {
+                                                authViewModel.logout {
+                                                    navController.navigate("login") {
+                                                        popUpTo("home") { inclusive = true }
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+                                ) {
+                                    Icon(
+                                        Icons.Default.Logout,
+                                        contentDescription = "Logout",
+                                        tint = NDCRed,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1212,7 +1276,7 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Dismiss sync warning",
-                                tint = Color(0xFFB0C0D8),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1234,12 +1298,12 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { quizViewModel.updateSearchQuery(it) },
-                        placeholder = { Text("Search quizzes or categories...", color = Color(0xFF8DA0BC)) },
+                        placeholder = { Text("Search quizzes or categories...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = NDCGold) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { quizViewModel.updateSearchQuery("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear search", tint = Color(0xFF8DA0BC))
+                                    Icon(Icons.Default.Close, contentDescription = "Clear search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         },
@@ -1318,7 +1382,7 @@ fun HomeScreen(
                                     )
                                     Text(
                                         text = "Constituency Clash • Timeline Builder",
-                                        color = Color(0xFFCBD5E1),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 11.5.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1472,13 +1536,13 @@ fun HomeScreen(
                                 Icon(
                                     Icons.Default.SearchOff,
                                     contentDescription = null,
-                                    tint = Color(0xFF8DA0BC),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(40.dp)
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
                                     "No quizzes found matching your filter.",
-                                    color = Color(0xFFB8C7DC),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium,
                                     textAlign = TextAlign.Center
                                 )
@@ -1547,7 +1611,7 @@ fun HomeScreen(
                                     Text(
                                         quiz.description,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFFB8C7DC),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1588,7 +1652,7 @@ fun HomeScreen(
                                 Icon(
                                     Icons.Default.ChevronRight,
                                     contentDescription = null,
-                                    tint = Color(0xFF8DA0BC),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -1665,11 +1729,11 @@ fun QuizAccessScreen(
     ) {
         Icon(Icons.Default.Lock, contentDescription = null, tint = NDCGold, modifier = Modifier.size(72.dp))
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Protected Battle Entry", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Protected Battle Entry", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             "This quiz requires a participant Access Code to compete. Provided by sponsors.",
-            color = Color.LightGray,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
             textAlign = TextAlign.Center
         )
@@ -1684,8 +1748,8 @@ fun QuizAccessScreen(
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = NDCDarkBg,
                 unfocusedContainerColor = NDCDarkBg,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             )
         )
 
@@ -1718,7 +1782,7 @@ fun QuizAccessScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         TextButton(onClick = onBack) {
-            Text("Return to Camp", color = Color.LightGray)
+            Text("Return to Camp", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1951,7 +2015,7 @@ fun QuizScreen(
 
                         Text(
                             text = sponsorName,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
@@ -1961,7 +2025,7 @@ fun QuizScreen(
 
                         Text(
                             text = sponsorDescription,
-                            color = Color.LightGray,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center,
                             lineHeight = 22.sp
@@ -2189,7 +2253,7 @@ fun QuizScreen(
                                 .weight(1.3f)
                                 .height(50.dp)
                         ) {
-                            Text("SUBMIT QUIZ", color = Color.Black, fontWeight = FontWeight.Bold)
+                            Text("SUBMIT QUIZ", color = com.example.ui.theme.LocalAppExtraColors.current.onGold, fontWeight = FontWeight.Bold)
                         }
                     } else {
                         Button(
@@ -2339,10 +2403,12 @@ fun ResultsScreen(
                     modifier = Modifier.size(140.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    val scoreArcColor = if (percentage >= 50) NDCGreen else NDCRed
+                    val scoreTrackColor = MaterialTheme.colorScheme.outlineVariant
                     Canvas(modifier = Modifier.size(130.dp)) {
-                        drawCircle(color = Color.Gray.copy(alpha = 0.2f), style = Stroke(width = 12f))
+                        drawCircle(color = scoreTrackColor, style = Stroke(width = 12f))
                         drawArc(
-                            color = if (percentage >= 50) NDCGreen else NDCRed,
+                            color = scoreArcColor,
                             startAngle = -90f,
                             sweepAngle = (360 * (percentage / 100f)),
                             useCenter = false,
@@ -2450,6 +2516,23 @@ fun LeaderboardScreen(
     val categories by quizViewModel.categories.collectAsStateWithLifecycle()
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
     val leaderboardEntries by quizViewModel.fetchLeaderboard(null, selectedCategoryId, filterPeriod).collectAsStateWithLifecycle(emptyList())
+    val filterKey = "${filterPeriod}_${selectedCategoryId ?: "all"}"
+    var rankChanges by remember(filterKey) { mutableStateOf<Map<String, RankChange>>(emptyMap()) }
+
+    LaunchedEffect(filterKey, leaderboardEntries) {
+        if (leaderboardEntries.isNotEmpty()) {
+            val keys = leaderboardEntries.map { it.userId.ifBlank { it.id } }
+            val deltas = quizViewModel.recordAndDiffLeaderboardRanks(filterKey, keys)
+            rankChanges = deltas.mapValues { (_, delta) ->
+                when {
+                    delta == null -> RankChange.New
+                    delta > 0 -> RankChange.Up(delta)
+                    delta < 0 -> RankChange.Down(-delta)
+                    else -> RankChange.Same
+                }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -2486,17 +2569,23 @@ fun LeaderboardScreen(
                             )
                         }
                     }
-                    Surface(
-                        color = NDCGold.copy(alpha = 0.14f),
-                        shape = CircleShape,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(end = 6.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Leaderboard,
-                            contentDescription = "Leaderboard",
-                            tint = NDCGold,
-                            modifier = Modifier.padding(8.dp).size(20.dp)
-                        )
+                        LiveStatusPill()
+                        Surface(
+                            color = NDCGold.copy(alpha = 0.14f),
+                            shape = CircleShape
+                        ) {
+                            Icon(
+                                Icons.Default.Leaderboard,
+                                contentDescription = "Leaderboard",
+                                tint = NDCGold,
+                                modifier = Modifier.padding(8.dp).size(20.dp)
+                            )
+                        }
                     }
                 }
                 HorizontalDivider(color = NDCBorder.copy(alpha = 0.6f), thickness = 1.dp)
@@ -2542,7 +2631,7 @@ fun LeaderboardScreen(
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
                                     Text(
                                         p,
-                                        color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     )
@@ -2583,7 +2672,7 @@ fun LeaderboardScreen(
                         ) {
                             Text(
                                 text = "ALL CATEGORIES",
-                                color = if (isSelected) Color.White else Color(0xFFCBD5E1),
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
@@ -2607,7 +2696,7 @@ fun LeaderboardScreen(
                         ) {
                             Text(
                                 text = cat.categoryName.uppercase(),
-                                color = if (isSelected) Color.White else Color(0xFFCBD5E1),
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
@@ -2623,11 +2712,11 @@ fun LeaderboardScreen(
             if (leaderboardEntries.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Diversity3, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(64.dp))
+                        Icon(Icons.Default.Diversity3, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(64.dp))
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             "No participants recorded for $filterPeriod.",
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -2640,28 +2729,69 @@ fun LeaderboardScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    itemsIndexed(leaderboardEntries) { index, entry ->
-                        val rankAccent = when (index) {
-                            0 -> NDCGold
-                            1 -> Color(0xFFCBD5E1)
-                            2 -> Color(0xFFD97706)
+                    item(key = "podium_$filterKey") {
+                        TopScorersPodium(
+                            entries = leaderboardEntries,
+                            rankChanges = rankChanges,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
+
+                    item(key = "rankings_header_$filterKey") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "ALL RANKINGS (${leaderboardEntries.size})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NDCGold,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                            Text(
+                                text = "Live rank deltas",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    itemsIndexed(
+                        items = leaderboardEntries,
+                        key = { _, entry -> entry.id }
+                    ) { index, entry ->
+                        val rank = index + 1
+                        val playerKey = entry.userId.ifBlank { entry.id }
+                        val rankChange = rankChanges[playerKey] ?: RankChange.Same
+                        val rankAccent = when (rank) {
+                            1 -> NDCGold
+                            2 -> Color(0xFF94A3B8)
+                            3 -> Color(0xFFCD7F32)
                             else -> null
                         }
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = if (index < 3) NDCGreen.copy(alpha = 0.16f) else NDCCharcoal
+                                containerColor = if (rank <= 3) NDCGreen.copy(alpha = 0.11f) else NDCCharcoal
                             ),
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(
-                                width = if (index < 3) 1.2.dp else 1.dp,
-                                color = rankAccent?.copy(alpha = 0.85f) ?: Color.White.copy(alpha = 0.07f)
+                                width = if (rank <= 3) 1.25.dp else 1.dp,
+                                color = rankAccent?.copy(alpha = 0.85f) ?: NDCBorder
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (rank <= 3) 2.dp else 1.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
+                                .testTag("leaderboard_row_rank_$rank")
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -2669,40 +2799,30 @@ fun LeaderboardScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .background(
-                                                color = rankAccent ?: NDCSurfaceElevated,
-                                                shape = CircleShape
+                                    AnimatedMedalBadge(
+                                        rank = rank,
+                                        size = if (rank <= 3) 38.dp else 36.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                entry.userFullName,
+                                                color = NDCOffWhite,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
-                                            .border(
-                                                1.dp,
-                                                rankAccent ?: NDCBorder,
-                                                CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            "${index + 1}",
-                                            color = if (index < 3) Color.Black else NDCOffWhite,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column {
-                                        Text(
-                                            entry.userFullName,
-                                            color = NDCOffWhite,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                            RankChangeBadge(change = rankChange)
+                                        }
                                         Text(
                                             "${entry.region} • ${entry.constituency}",
-                                            color = Color(0xFF94A3B8),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.bodySmall,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -2715,13 +2835,13 @@ fun LeaderboardScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         "${entry.score} Pts",
-                                        color = NDCGold,
+                                        color = if (rank == 1) NDCGold else NDCGreen,
                                         style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                     Text(
                                         "${entry.completionTimeSeconds}s",
-                                        color = Color(0xFF94A3B8),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
@@ -2761,21 +2881,29 @@ fun ProfileScreen(
 
     Scaffold(
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(NDCCharcoal)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.White)
+            Column(modifier = Modifier.background(NDCCharcoal)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Text(
+                            "COMRADE DOSSIER & PROFILE",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.4.sp
+                        )
                     }
-                    Text("COMRADE DOSSIER & PROFILE", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Icon(Icons.Default.Badge, contentDescription = null, tint = NDCGold, modifier = Modifier.padding(end = 8.dp))
                 }
-                Icon(Icons.Default.Badge, contentDescription = null, tint = NDCGold)
+                HorizontalDivider(color = NDCBorder.copy(alpha = 0.7f))
             }
         },
         containerColor = NDCDarkBg
@@ -2784,55 +2912,162 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .atmosphericBackdrop()
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item {
-                // Profile Avatar Photo URL
                 NDCLogo(size = 90)
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(currentUser?.fullName ?: "", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Role: ${currentUser?.role} • Status: ${currentUser?.status}", fontSize = 12.sp, color = NDCGold, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    currentUser?.fullName ?: "",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Surface(
+                    color = NDCGold.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, NDCGold.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(99.dp)
+                ) {
+                    Text(
+                        "${currentUser?.role ?: "User"} • ${currentUser?.status ?: "Active"}",
+                        fontSize = 11.5.sp,
+                        color = NDCGold,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(18.dp))
 
                 // User Stats Cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Card(colors = CardDefaults.cardColors(containerColor = NDCCharcoal)) {
-                        Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("BATTLES FOUGHT", color = NDCGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("${attempts.size}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
+                        border = BorderStroke(1.dp, NDCBorder.copy(alpha = 0.8f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("BATTLES FOUGHT", color = NDCGold, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("${attempts.size}", color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
-                    Card(colors = CardDefaults.cardColors(containerColor = NDCCharcoal)) {
-                        Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("AVG SCORE", color = NDCGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
+                        border = BorderStroke(1.dp, NDCBorder.copy(alpha = 0.8f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("AVG SCORE", color = NDCGreen, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                            Spacer(modifier = Modifier.height(4.dp))
                             val avg = if (attempts.isNotEmpty()) attempts.map { it.score }.average().toInt() else 0
-                            Text("$avg Pts", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("$avg Pts", color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
+                // Upgraded Appearance Selector Card (Light default / Dark mode)
+                val isDarkTheme by quizViewModel.isDarkTheme.collectAsStateWithLifecycle()
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    colors = CardDefaults.cardColors(containerColor = NDCCharcoal),
+                    border = BorderStroke(1.dp, NDCBorder.copy(alpha = 0.85f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Dark Mode", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val isDarkTheme by quizViewModel.isDarkTheme.collectAsStateWithLifecycle()
-                        Switch(
-                            checked = isDarkTheme,
-                            onCheckedChange = { quizViewModel.toggleDarkTheme() },
-                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                color = NDCGold.copy(alpha = 0.14f),
+                                shape = CircleShape,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isDarkTheme) Icons.Default.DarkMode else Icons.Default.LightMode,
+                                        contentDescription = null,
+                                        tint = NDCGold,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Appearance",
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    if (isDarkTheme) "Midnight Slate dark mode active" else "Bright Civic light mode active (default)",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            listOf(false to "Light Mode", true to "Dark Mode").forEach { (darkOption, label) ->
+                                val selected = isDarkTheme == darkOption
+                                Surface(
+                                    onClick = { quizViewModel.setDarkTheme(darkOption) },
+                                    color = if (selected) NDCGreen else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) NDCGreen else NDCBorder
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag(if (darkOption) "theme_option_dark" else "theme_option_light")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = if (darkOption) Icons.Default.DarkMode else Icons.Default.LightMode,
+                                            contentDescription = null,
+                                            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = label,
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.5.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -3039,7 +3274,7 @@ fun ProfileScreen(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("Score: ${item.score} Correct", color = NDCGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text("${item.completionTimeSeconds}s Used", color = Color.LightGray, fontSize = 11.sp)
+                                Text("${item.completionTimeSeconds}s Used", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                             }
                         }
                     }
@@ -3188,9 +3423,9 @@ fun AdminDashboardScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.White)
+                        Icon(Icons.Default.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                     }
-                    Text("CENTRAL CONTROL CONSOLE", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("CENTRAL CONTROL CONSOLE", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = NDCRed)
             }
@@ -3220,7 +3455,7 @@ fun AdminDashboardScreen(
                             containerColor = if (isSelected) NDCRed else Color.Gray.copy(alpha = 0.2f)
                         )
                     ) {
-                        Text(t, color = if (isSelected) Color.White else Color.LightGray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(t, color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -3250,7 +3485,7 @@ fun AdminDashboardScreen(
                                     )
                                     Text(
                                         "Real-time participation statistics and system engagement metrics.",
-                                        color = Color.LightGray,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 11.sp
                                     )
                                 }
@@ -3275,8 +3510,8 @@ fun AdminDashboardScreen(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text("TOTAL USERS", color = NDCGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                 Spacer(modifier = Modifier.height(4.dp))
-                                                Text("${users.size}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                                Text("Registered participants", color = Color.LightGray, fontSize = 9.sp)
+                                                Text("${users.size}", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                                Text("Registered participants", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                                             }
                                             Icon(Icons.Default.Person, contentDescription = null, tint = NDCGold, modifier = Modifier.size(24.dp))
                                         }
@@ -3295,8 +3530,8 @@ fun AdminDashboardScreen(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text("ACTIVE QUIZZES", color = NDCGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                 Spacer(modifier = Modifier.height(4.dp))
-                                                Text("${quizzes.size}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                                Text("Educational modules", color = Color.LightGray, fontSize = 9.sp)
+                                                Text("${quizzes.size}", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                                Text("Educational modules", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                                             }
                                             Icon(Icons.Default.School, contentDescription = null, tint = NDCGreen, modifier = Modifier.size(24.dp))
                                         }
@@ -3382,30 +3617,30 @@ fun AdminDashboardScreen(
                                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                                             Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = NDCGold, modifier = Modifier.size(22.dp))
                                             Spacer(modifier = Modifier.height(6.dp))
-                                            Text("Avg Score", color = Color.LightGray, fontSize = 11.sp)
-                                            Text("$formattedAvgScore%", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                            Text("Avg Score", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                                            Text("$formattedAvgScore%", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         }
 
                                         // Divider
-                                        Box(modifier = Modifier.width(1.dp).height(50.dp).background(Color.Gray.copy(alpha = 0.2f)))
+                                        Box(modifier = Modifier.width(1.dp).height(50.dp).background(NDCBorder))
 
                                         // Highest Score Column
                                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                                             Icon(Icons.Default.School, contentDescription = null, tint = NDCGreen, modifier = Modifier.size(22.dp))
                                             Spacer(modifier = Modifier.height(6.dp))
-                                            Text("Highest Score", color = Color.LightGray, fontSize = 11.sp)
-                                            Text("$maxScore%", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                            Text("Highest Score", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                                            Text("$maxScore%", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         }
 
                                         // Divider
-                                        Box(modifier = Modifier.width(1.dp).height(50.dp).background(Color.Gray.copy(alpha = 0.2f)))
+                                        Box(modifier = Modifier.width(1.dp).height(50.dp).background(NDCBorder))
 
                                         // Average Speed Column
                                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                                            Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(22.dp))
+                                            Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(22.dp))
                                             Spacer(modifier = Modifier.height(6.dp))
-                                            Text("Avg Time", color = Color.LightGray, fontSize = 11.sp)
-                                            Text(formattedAvgTime, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                            Text("Avg Time", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                                            Text(formattedAvgTime, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
 
@@ -3420,7 +3655,7 @@ fun AdminDashboardScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Current Lead Contestant:", color = Color.LightGray, fontSize = 11.sp)
+                                        Text("Current Lead Contestant:", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                                         Text(
                                             text = topAttempt?.let { "${it.userFullName.uppercase()} (${it.score}%)" } ?: "N/A",
                                             color = NDCGold,
@@ -3537,7 +3772,7 @@ fun AdminDashboardScreen(
                                              )
                                              Text(
                                                  "Live distribution & participation breakdown across all regions of Ghana.",
-                                                 color = Color.LightGray,
+                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                  fontSize = 10.sp
                                              )
                                          }
@@ -3649,7 +3884,7 @@ fun AdminDashboardScreen(
                                          // Interactive Horizontal Scroll Bar Chart showing ALL 16 Regions
                                          Text(
                                              "👉 Swipe horizontally to view all 16 regions • Tap any bar to view details",
-                                             color = Color.LightGray.copy(alpha = 0.7f),
+                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                              fontSize = 9.sp,
                                              modifier = Modifier.padding(bottom = 8.dp)
                                          )
@@ -3728,7 +3963,7 @@ fun AdminDashboardScreen(
                                                          // Short Code Label
                                                          Text(
                                                              text = stat.shortCode,
-                                                             color = if (isSelected) NDCGold else Color.LightGray,
+                                                             color = if (isSelected) NDCGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                                              fontSize = 10.sp,
                                                              fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                              maxLines = 1
@@ -3799,7 +4034,7 @@ fun AdminDashboardScreen(
                                                                  )
                                                                  Text(
                                                                      "${stat.submissionCount} quiz attempts • Avg ${String.format("%.1f", stat.avgScore)}%",
-                                                                     color = Color.LightGray,
+                                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                      fontSize = 10.sp
                                                                  )
                                                              }
@@ -3883,7 +4118,7 @@ fun AdminDashboardScreen(
                                                          ) {
                                                              Column(modifier = Modifier.padding(10.dp)) {
                                                                  Text("REGISTRATION", color = Color.Gray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                                                 Text("${stat.userCount} Users", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                                                 Text("${stat.userCount} Users", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                                                  val pct = if (users.isNotEmpty()) (stat.userCount.toDouble() / users.size.toDouble()) * 100.0 else 0.0
                                                                  Text("${String.format("%.1f", pct)}% of total", color = NDCGreen, fontSize = 9.sp)
                                                              }
@@ -3895,8 +4130,8 @@ fun AdminDashboardScreen(
                                                          ) {
                                                              Column(modifier = Modifier.padding(10.dp)) {
                                                                  Text("QUIZ ATTEMPTS", color = Color.Gray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                                                 Text("${stat.submissionCount}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                                                 Text("Completed", color = Color.LightGray, fontSize = 9.sp)
+                                                                 Text("${stat.submissionCount}", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                                                 Text("Completed", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                                                              }
                                                          }
                                                      }
@@ -3914,7 +4149,7 @@ fun AdminDashboardScreen(
                                                              Column(modifier = Modifier.padding(10.dp)) {
                                                                  Text("AVG ACCURACY", color = Color.Gray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                                                  Text("${String.format("%.1f", stat.avgScore)}%", color = NDCGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                                                 Text("Region average", color = Color.LightGray, fontSize = 9.sp)
+                                                                 Text("Region average", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                                                              }
                                                          }
 
@@ -3933,7 +4168,7 @@ fun AdminDashboardScreen(
                                                                  )
                                                                  Text(
                                                                      stat.topPerformer?.let { "${it.score}% Score" } ?: "N/A",
-                                                                     color = Color.LightGray,
+                                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                      fontSize = 9.sp
                                                                  )
                                                              }
@@ -4002,7 +4237,7 @@ fun AdminDashboardScreen(
                                                     Box(
                                                         modifier = Modifier
                                                             .size(24.dp)
-                                                            .background(if (idx == 0) NDCGold else if (idx == 1) Color.LightGray else NDCCharcoal, CircleShape)
+                                                            .background(if (idx == 0) NDCGold else if (idx == 1) MaterialTheme.colorScheme.onSurfaceVariant else NDCCharcoal, CircleShape)
                                                             .border(1.dp, Color.Gray.copy(alpha = 0.3f), CircleShape),
                                                         contentAlignment = Alignment.Center
                                                     ) {
@@ -4010,8 +4245,8 @@ fun AdminDashboardScreen(
                                                     }
                                                     Spacer(modifier = Modifier.width(10.dp))
                                                     Column {
-                                                        Text(q.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                                        Text("Average accuracy: ${String.format("%.1f", stats.second)}%", color = Color.LightGray, fontSize = 10.sp)
+                                                        Text(q.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                        Text("Average accuracy: ${String.format("%.1f", stats.second)}%", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                                                     }
                                                 }
                                                 Column(horizontalAlignment = Alignment.End) {
@@ -4048,7 +4283,7 @@ fun AdminDashboardScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Edit, contentDescription = null, tint = NDCGold, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("1. IDENTITY & DETAILS", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 12.sp)
+                                        Text("1. IDENTITY & DETAILS", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -4061,8 +4296,8 @@ fun AdminDashboardScreen(
                                         colors = TextFieldDefaults.colors(
                                             focusedContainerColor = NDCDarkBg,
                                             unfocusedContainerColor = NDCDarkBg,
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White,
+                                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                             focusedLabelColor = NDCGold,
                                             unfocusedLabelColor = Color.Gray,
                                             focusedIndicatorColor = NDCGreen,
@@ -4080,8 +4315,8 @@ fun AdminDashboardScreen(
                                         colors = TextFieldDefaults.colors(
                                             focusedContainerColor = NDCDarkBg,
                                             unfocusedContainerColor = NDCDarkBg,
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White,
+                                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                             focusedLabelColor = NDCGold,
                                             unfocusedLabelColor = Color.Gray,
                                             focusedIndicatorColor = NDCGreen,
@@ -4099,7 +4334,7 @@ fun AdminDashboardScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Timer, contentDescription = null, tint = NDCGold, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("2. PARAMETERS & ACCESS CONTROL", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 12.sp)
+                                        Text("2. PARAMETERS & ACCESS CONTROL", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -4113,8 +4348,8 @@ fun AdminDashboardScreen(
                                             colors = TextFieldDefaults.colors(
                                                 focusedContainerColor = NDCDarkBg,
                                                 unfocusedContainerColor = NDCDarkBg,
-                                                focusedTextColor = Color.White,
-                                                unfocusedTextColor = Color.White,
+                                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                                 focusedLabelColor = NDCGold,
                                                 unfocusedLabelColor = Color.Gray,
                                                 focusedIndicatorColor = NDCGreen,
@@ -4131,8 +4366,8 @@ fun AdminDashboardScreen(
                                             colors = TextFieldDefaults.colors(
                                                 focusedContainerColor = NDCDarkBg,
                                                 unfocusedContainerColor = NDCDarkBg,
-                                                focusedTextColor = Color.White,
-                                                unfocusedTextColor = Color.White,
+                                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                                 focusedLabelColor = NDCGold,
                                                 unfocusedLabelColor = Color.Gray,
                                                 focusedIndicatorColor = NDCGreen,
@@ -4149,8 +4384,8 @@ fun AdminDashboardScreen(
                                             colors = TextFieldDefaults.colors(
                                                 focusedContainerColor = NDCDarkBg,
                                                 unfocusedContainerColor = NDCDarkBg,
-                                                focusedTextColor = Color.White,
-                                                unfocusedTextColor = Color.White,
+                                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                                 focusedLabelColor = NDCGold,
                                                 unfocusedLabelColor = Color.Gray,
                                                 focusedIndicatorColor = NDCGreen,
@@ -4171,8 +4406,8 @@ fun AdminDashboardScreen(
                                         colors = TextFieldDefaults.colors(
                                             focusedContainerColor = NDCDarkBg,
                                             unfocusedContainerColor = NDCDarkBg,
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White,
+                                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                             focusedLabelColor = NDCGold,
                                             unfocusedLabelColor = Color.Gray,
                                             focusedIndicatorColor = NDCGreen,
@@ -4189,7 +4424,7 @@ fun AdminDashboardScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.List, contentDescription = null, tint = NDCGold, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("3. CATEGORIZATION & BRANDING", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 12.sp)
+                                        Text("3. CATEGORIZATION & BRANDING", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -4224,7 +4459,7 @@ fun AdminDashboardScreen(
                                                         }
                                                         Text(
                                                             text = cat.categoryName,
-                                                            color = if (isSelected) Color.White else Color.LightGray,
+                                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                                             fontSize = 11.sp,
                                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                                         )
@@ -4269,7 +4504,7 @@ fun AdminDashboardScreen(
                                                     }
                                                     Text(
                                                         text = "NO SPONSOR",
-                                                        color = if (isSelected) Color.White else Color.LightGray,
+                                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         fontSize = 11.sp,
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                                     )
@@ -4309,7 +4544,7 @@ fun AdminDashboardScreen(
                                                     }
                                                     Text(
                                                         text = sp.name,
-                                                        color = if (isSelected) Color.White else Color.LightGray,
+                                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         fontSize = 11.sp,
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                                     )
@@ -4448,7 +4683,7 @@ fun AdminDashboardScreen(
                             }
 
                             Spacer(modifier = Modifier.height(24.dp))
-                            Divider(color = Color.LightGray.copy(alpha = 0.2f))
+                            Divider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
                             Spacer(modifier = Modifier.height(24.dp))
 
                             // CSV & Manual Questions Manager
@@ -4465,10 +4700,10 @@ fun AdminDashboardScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.HelpOutline, contentDescription = null, tint = NDCGold, modifier = Modifier.size(20.dp))
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text("SELECT A BATTLE MODULE TO MANAGE QUESTIONS", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp)
+                                            Text("SELECT A BATTLE MODULE TO MANAGE QUESTIONS", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
                                         }
                                         Spacer(modifier = Modifier.height(6.dp))
-                                        Text("Select an existing module below or establish a new quiz module above to add, edit, or import questions:", color = Color.LightGray, fontSize = 11.sp)
+                                        Text("Select an existing module below or establish a new quiz module above to add, edit, or import questions:", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                                         Spacer(modifier = Modifier.height(12.dp))
 
                                         if (quizzes.isEmpty()) {
@@ -4478,7 +4713,7 @@ fun AdminDashboardScreen(
                                                 OutlinedButton(
                                                     onClick = { selectQuizDropdownExpanded = true },
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                                                     border = BorderStroke(1.dp, NDCGold),
                                                     shape = RoundedCornerShape(8.dp)
                                                 ) {
@@ -4487,7 +4722,7 @@ fun AdminDashboardScreen(
                                                         horizontalArrangement = Arrangement.SpaceBetween,
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Text("Select Quiz Module to Add/Manage Questions...", color = Color.White, fontSize = 12.sp)
+                                                        Text("Select Quiz Module to Add/Manage Questions...", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                                                         Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = NDCGold)
                                                     }
                                                 }
@@ -4500,7 +4735,7 @@ fun AdminDashboardScreen(
                                                         DropdownMenuItem(
                                                             text = {
                                                                 Column {
-                                                                    Text(qz.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                                    Text(qz.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                                                     Text("${qz.totalQuestions} target questions • ${qz.timeLimitMinutes} mins", color = Color.Gray, fontSize = 10.sp)
                                                                 }
                                                             },
@@ -4538,12 +4773,12 @@ fun AdminDashboardScreen(
                                                             shape = RoundedCornerShape(4.dp),
                                                             modifier = Modifier.padding(end = 6.dp)
                                                         ) {
-                                                            Text("STEP 2", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                                            Text("STEP 2", color = com.example.ui.theme.LocalAppExtraColors.current.onGold, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                                         }
                                                         Text("ACTIVE MODULE TARGET:", color = NDCGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                     Spacer(modifier = Modifier.height(2.dp))
-                                                    Text(targetQuizSelected.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                                    Text(targetQuizSelected.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                                 }
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     OutlinedButton(
@@ -4582,7 +4817,7 @@ fun AdminDashboardScreen(
                                                         DropdownMenuItem(
                                                             text = {
                                                                 Column {
-                                                                    Text(qz.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                                    Text(qz.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                                                     Text("${qz.totalQuestions} target questions • ${qz.timeLimitMinutes} mins", color = Color.Gray, fontSize = 10.sp)
                                                                 }
                                                             },
@@ -4651,7 +4886,7 @@ fun AdminDashboardScreen(
                                                 OutlinedButton(
                                                     onClick = { manualQnCorrectDropdownExpanded = true },
                                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                                                     border = BorderStroke(1.dp, Color.Gray),
                                                     shape = RoundedCornerShape(12.dp)
                                                 ) {
@@ -4660,7 +4895,7 @@ fun AdminDashboardScreen(
                                                         horizontalArrangement = Arrangement.SpaceBetween,
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Text("Option $manualQnCorrectAnswer", color = Color.White)
+                                                        Text("Option $manualQnCorrectAnswer", color = MaterialTheme.colorScheme.onSurface)
                                                         Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = NDCGold)
                                                     }
                                                 }
@@ -4671,7 +4906,7 @@ fun AdminDashboardScreen(
                                                 ) {
                                                     listOf("A", "B", "C", "D").forEach { opt ->
                                                         DropdownMenuItem(
-                                                            text = { Text("Option $opt", color = Color.White) },
+                                                            text = { Text("Option $opt", color = MaterialTheme.colorScheme.onSurface) },
                                                             onClick = {
                                                                 manualQnCorrectAnswer = opt
                                                                 manualQnCorrectDropdownExpanded = false
@@ -4824,7 +5059,7 @@ fun AdminDashboardScreen(
                                                         colors = ButtonDefaults.buttonColors(containerColor = NDCGold),
                                                         modifier = Modifier.weight(0.6f)
                                                     ) {
-                                                        Text("SAVE CHANGES", fontWeight = FontWeight.Bold, color = Color.Black)
+                                                        Text("SAVE CHANGES", fontWeight = FontWeight.Bold, color = com.example.ui.theme.LocalAppExtraColors.current.onGold)
                                                     }
                                                 }
                                             }
@@ -4835,7 +5070,7 @@ fun AdminDashboardScreen(
 
                                             // Sub-Section B: CSV Batch Importer
                                             Text("METHOD B: CSV QUESTIONS BATCH IMPORT", color = NDCGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                            Text("Format: Question,OptionA,OptionB,OptionC,OptionD,Answer,Explanation", color = Color.LightGray, fontSize = 11.sp)
+                                            Text("Format: Question,OptionA,OptionB,OptionC,OptionD,Answer,Explanation", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                                             Spacer(modifier = Modifier.height(8.dp))
 
                                             TextField(
@@ -4846,7 +5081,7 @@ fun AdminDashboardScreen(
                                                 maxLines = 5,
                                                 colors = TextFieldDefaults.colors(
                                                     focusedContainerColor = NDCCharcoal, unfocusedContainerColor = NDCCharcoal,
-                                                    focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                                                    focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                                                 )
                                             )
 
@@ -4887,7 +5122,7 @@ fun AdminDashboardScreen(
                                                 Spacer(modifier = Modifier.height(8.dp))
                                                 Text("PREVIEW BATCH (${cvsPreview.size} Rows):", color = NDCGreen, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                                 cvsPreview.forEach { q ->
-                                                    Text("• ${q.questionText} (Ans: ${q.correctAnswer})", color = Color.White, fontSize = 10.sp)
+                                                    Text("• ${q.questionText} (Ans: ${q.correctAnswer})", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp)
                                                 }
                                             }
 
@@ -4903,7 +5138,7 @@ fun AdminDashboardScreen(
                                             Spacer(modifier = Modifier.height(8.dp))
 
                                             if (liveQuestions.isEmpty()) {
-                                                Text("No questions recorded in this module yet. Add using Method A or B.", color = Color.LightGray, fontSize = 11.sp)
+                                                Text("No questions recorded in this module yet. Add using Method A or B.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                                             } else {
                                                 liveQuestions.forEachIndexed { index, q ->
                                                     Card(
@@ -4917,7 +5152,7 @@ fun AdminDashboardScreen(
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
                                                             Column(modifier = Modifier.weight(1f)) {
-                                                                Text("${index + 1}. ${q.questionText}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                                Text("${index + 1}. ${q.questionText}", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                                 if (q.imageUrl.isNotEmpty()) {
                                                                     Spacer(modifier = Modifier.height(4.dp))
                                                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4926,7 +5161,7 @@ fun AdminDashboardScreen(
                                                                         Text("Attachment Included", color = NDCGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                                     }
                                                                 }
-                                                                Text("Correct: Option ${q.correctAnswer} • A: ${q.optionA} • B: ${q.optionB}", color = Color.LightGray, fontSize = 10.sp)
+                                                                Text("Correct: Option ${q.correctAnswer} • A: ${q.optionA} • B: ${q.optionB}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                                                             }
                                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                                 IconButton(onClick = {
@@ -4957,7 +5192,7 @@ fun AdminDashboardScreen(
                             }
 
                             Spacer(modifier = Modifier.height(24.dp))
-                            Divider(color = Color.LightGray)
+                            Divider(color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(modifier = Modifier.height(16.dp))
 
                             Text("CURRENT REGISTERED BATTLES", fontWeight = FontWeight.Bold, color = NDCOffWhite, fontSize = 13.sp)
@@ -4976,7 +5211,7 @@ fun AdminDashboardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(q.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(q.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text("Access Code: ${q.accessCode.ifEmpty { "None (Public)" }}", color = NDCGold, fontSize = 11.sp)
@@ -5032,7 +5267,7 @@ fun AdminDashboardScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.FilterList, contentDescription = null, tint = NDCGold, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("ADVANCED DATABASE FILTERS", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 12.sp)
+                                        Text("ADVANCED DATABASE FILTERS", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                                     }
                                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -5042,7 +5277,7 @@ fun AdminDashboardScreen(
                                         Box(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
                                             OutlinedButton(
                                                 onClick = { adminQuizDropdownExpanded = true },
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                                                 border = BorderStroke(1.dp, Color.Gray.copy(alpha = 0.4f)),
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.fillMaxWidth().height(42.dp),
@@ -5056,7 +5291,7 @@ fun AdminDashboardScreen(
                                                 ) {
                                                     Text(
                                                         text = if (selQuizName.length > 15) selQuizName.take(12) + "..." else selQuizName,
-                                                        color = Color.White,
+                                                        color = MaterialTheme.colorScheme.onSurface,
                                                         fontSize = 11.sp
                                                     )
                                                     Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = NDCGold, modifier = Modifier.size(14.dp))
@@ -5068,7 +5303,7 @@ fun AdminDashboardScreen(
                                                 modifier = Modifier.background(NDCCharcoal)
                                             ) {
                                                 DropdownMenuItem(
-                                                    text = { Text("All Quizzes", color = Color.White, fontSize = 12.sp) },
+                                                    text = { Text("All Quizzes", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp) },
                                                     onClick = {
                                                         adminLeaderboardSelectedQuizId = null
                                                         adminQuizDropdownExpanded = false
@@ -5076,7 +5311,7 @@ fun AdminDashboardScreen(
                                                 )
                                                 quizzes.forEach { q ->
                                                     DropdownMenuItem(
-                                                        text = { Text(q.title, color = Color.White, fontSize = 12.sp) },
+                                                        text = { Text(q.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp) },
                                                         onClick = {
                                                             adminLeaderboardSelectedQuizId = q.id
                                                             // Clear category filter to prevent conflicts in default DAO flow
@@ -5092,7 +5327,7 @@ fun AdminDashboardScreen(
                                         Box(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
                                             OutlinedButton(
                                                 onClick = { adminCategoryDropdownExpanded = true },
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                                                 border = BorderStroke(1.dp, Color.Gray.copy(alpha = 0.4f)),
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.fillMaxWidth().height(42.dp),
@@ -5106,7 +5341,7 @@ fun AdminDashboardScreen(
                                                 ) {
                                                     Text(
                                                         text = if (selCatName.length > 15) selCatName.take(12) + "..." else selCatName,
-                                                        color = Color.White,
+                                                        color = MaterialTheme.colorScheme.onSurface,
                                                         fontSize = 11.sp
                                                     )
                                                     Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = NDCGold, modifier = Modifier.size(14.dp))
@@ -5118,7 +5353,7 @@ fun AdminDashboardScreen(
                                                 modifier = Modifier.background(NDCCharcoal)
                                             ) {
                                                 DropdownMenuItem(
-                                                    text = { Text("All Categories", color = Color.White, fontSize = 12.sp) },
+                                                    text = { Text("All Categories", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp) },
                                                     onClick = {
                                                         adminLeaderboardSelectedCategoryId = null
                                                         adminCategoryDropdownExpanded = false
@@ -5126,7 +5361,7 @@ fun AdminDashboardScreen(
                                                 )
                                                 categories.forEach { c ->
                                                     DropdownMenuItem(
-                                                        text = { Text(c.categoryName, color = Color.White, fontSize = 12.sp) },
+                                                        text = { Text(c.categoryName, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp) },
                                                         onClick = {
                                                             adminLeaderboardSelectedCategoryId = c.id
                                                             // Clear quiz selection to prevent conflicts in default DAO flow
@@ -5147,7 +5382,7 @@ fun AdminDashboardScreen(
                                         Box(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
                                             OutlinedButton(
                                                 onClick = { adminRegionDropdownExpanded = true },
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                                                 border = BorderStroke(1.dp, Color.Gray.copy(alpha = 0.4f)),
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.fillMaxWidth().height(42.dp),
@@ -5160,7 +5395,7 @@ fun AdminDashboardScreen(
                                                 ) {
                                                     Text(
                                                         text = adminLeaderboardSelectedRegion,
-                                                        color = Color.White,
+                                                        color = MaterialTheme.colorScheme.onSurface,
                                                         fontSize = 11.sp
                                                     )
                                                     Icon(Icons.Default.LocationOn, contentDescription = null, tint = NDCGold, modifier = Modifier.size(14.dp))
@@ -5172,7 +5407,7 @@ fun AdminDashboardScreen(
                                                 modifier = Modifier.background(NDCCharcoal)
                                             ) {
                                                 DropdownMenuItem(
-                                                    text = { Text("All Regions", color = Color.White, fontSize = 12.sp) },
+                                                    text = { Text("All Regions", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp) },
                                                     onClick = {
                                                         adminLeaderboardSelectedRegion = "All Regions"
                                                         adminRegionDropdownExpanded = false
@@ -5180,7 +5415,7 @@ fun AdminDashboardScreen(
                                                 )
                                                 authViewModel.regionsList.forEach { r ->
                                                     DropdownMenuItem(
-                                                        text = { Text(r, color = Color.White, fontSize = 12.sp) },
+                                                        text = { Text(r, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp) },
                                                         onClick = {
                                                             adminLeaderboardSelectedRegion = r
                                                             adminRegionDropdownExpanded = false
@@ -5230,8 +5465,8 @@ fun AdminDashboardScreen(
                                         colors = TextFieldDefaults.colors(
                                             focusedContainerColor = NDCDarkBg,
                                             unfocusedContainerColor = NDCDarkBg,
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White,
+                                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                             focusedLabelColor = NDCGold,
                                             unfocusedLabelColor = Color.Gray,
                                             focusedIndicatorColor = NDCGreen,
@@ -5412,7 +5647,7 @@ fun AdminDashboardScreen(
                                     onDismissRequest = { showConfirmClearAllLeaderboard = false },
                                     containerColor = NDCCharcoal,
                                     title = { Text("PURGE ALL LEADERBOARDS", color = NDCRed, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                                    text = { Text("Are you absolutely sure you want to permanently clear the ENTIRE leaderboard registry? This will wipe out all user exam scores, ranks, and records globally.", color = Color.White, fontSize = 13.sp) },
+                                    text = { Text("Are you absolutely sure you want to permanently clear the ENTIRE leaderboard registry? This will wipe out all user exam scores, ranks, and records globally.", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) },
                                     confirmButton = {
                                         TextButton(
                                             onClick = {
@@ -5426,7 +5661,7 @@ fun AdminDashboardScreen(
                                     },
                                     dismissButton = {
                                         TextButton(onClick = { showConfirmClearAllLeaderboard = false }) {
-                                            Text("CANCEL", color = Color.White)
+                                            Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 )
@@ -5438,7 +5673,7 @@ fun AdminDashboardScreen(
                                     onDismissRequest = { showConfirmClearQuizLeaderboard = null },
                                     containerColor = NDCCharcoal,
                                     title = { Text("CLEAR QUIZ LEADERBOARD", color = NDCRed, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                                    text = { Text("Are you sure you want to clear leaderboard records specifically for '$quizTitle'? Other quizzes will not be impacted.", color = Color.White, fontSize = 13.sp) },
+                                    text = { Text("Are you sure you want to clear leaderboard records specifically for '$quizTitle'? Other quizzes will not be impacted.", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) },
                                     confirmButton = {
                                         TextButton(
                                             onClick = {
@@ -5452,7 +5687,7 @@ fun AdminDashboardScreen(
                                     },
                                     dismissButton = {
                                         TextButton(onClick = { showConfirmClearQuizLeaderboard = null }) {
-                                            Text("CANCEL", color = Color.White)
+                                            Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 )
@@ -5464,7 +5699,7 @@ fun AdminDashboardScreen(
                                     onDismissRequest = { showConfirmClearCategoryLeaderboard = null },
                                     containerColor = NDCCharcoal,
                                     title = { Text("CLEAR CATEGORY LEADERBOARD", color = NDCRed, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                                    text = { Text("Are you sure you want to clear leaderboards for all examinations under the '$catTitle' category?", color = Color.White, fontSize = 13.sp) },
+                                    text = { Text("Are you sure you want to clear leaderboards for all examinations under the '$catTitle' category?", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) },
                                     confirmButton = {
                                         TextButton(
                                             onClick = {
@@ -5478,7 +5713,7 @@ fun AdminDashboardScreen(
                                     },
                                     dismissButton = {
                                         TextButton(onClick = { showConfirmClearCategoryLeaderboard = null }) {
-                                            Text("CANCEL", color = Color.White)
+                                            Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 )
@@ -5489,7 +5724,7 @@ fun AdminDashboardScreen(
                                     onDismissRequest = { showConfirmDeleteLeaderboardEntryId = null },
                                     containerColor = NDCCharcoal,
                                     title = { Text("DELETE SINGLE ENTRY", color = NDCRed, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                                    text = { Text("Do you want to permanently remove this participant's specific score record? Their rank will recalculate automatically.", color = Color.White, fontSize = 13.sp) },
+                                    text = { Text("Do you want to permanently remove this participant's specific score record? Their rank will recalculate automatically.", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) },
                                     confirmButton = {
                                         TextButton(
                                             onClick = {
@@ -5503,7 +5738,7 @@ fun AdminDashboardScreen(
                                     },
                                     dismissButton = {
                                         TextButton(onClick = { showConfirmDeleteLeaderboardEntryId = null }) {
-                                            Text("CANCEL", color = Color.White)
+                                            Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 )
@@ -5543,7 +5778,7 @@ fun AdminDashboardScreen(
                                         // Medallist indicator badge
                                         val (badgeColor, badgeText) = when (idx) {
                                             0 -> NDCGold to "#1"
-                                            1 -> Color.LightGray to "#2"
+                                            1 -> MaterialTheme.colorScheme.onSurfaceVariant to "#2"
                                             2 -> Color(0xFFCD7F32) to "#3"
                                             else -> Color.Gray.copy(alpha = 0.3f) to "#${idx + 1}"
                                         }
@@ -5565,7 +5800,7 @@ fun AdminDashboardScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
 
                                         Column {
-                                            Text(entry.userFullName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Text(entry.userFullName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = "$qTitle • $catTitle",
@@ -5574,7 +5809,7 @@ fun AdminDashboardScreen(
                                             )
                                             Text(
                                                 text = "${entry.region} • ${entry.constituency}",
-                                                color = Color.LightGray,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontSize = 10.sp
                                             )
                                         }
@@ -5614,6 +5849,7 @@ fun AdminDashboardScreen(
                             AdminChallengeManagerScreen(
                                 currentAdmin = currentAdmin,
                                 quizzes = quizzes,
+                                sponsors = sponsors,
                                 users = users,
                                 onAudit = { action, target ->
                                     quizViewModel.logAdminAction(action, target)
@@ -5651,7 +5887,7 @@ fun AdminDashboardScreen(
                         item {
                             Text("ACTIVE USER CADRE", fontWeight = FontWeight.Bold, color = NDCOffWhite, fontSize = 14.sp)
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text("Filter, bulk-select, promote, suspend or permanently delete cadres of the NDC party network.", color = Color.LightGray, fontSize = 11.sp)
+                            Text("Filter, bulk-select, promote, suspend or permanently delete cadres of the NDC party network.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                             Spacer(modifier = Modifier.height(16.dp))
 
                             // SEARCH & FILTERS CONTAINER
@@ -5673,7 +5909,7 @@ fun AdminDashboardScreen(
                                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray) },
                                         colors = TextFieldDefaults.colors(
                                             focusedContainerColor = NDCDarkBg, unfocusedContainerColor = NDCDarkBg,
-                                            focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                                            focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                                         )
                                     )
 
@@ -5705,7 +5941,7 @@ fun AdminDashboardScreen(
                                             ) {
                                                 listOf("All", "Admin", "User").forEach { role ->
                                                     DropdownMenuItem(
-                                                        text = { Text(role, color = Color.White, fontSize = 11.sp) },
+                                                        text = { Text(role, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp) },
                                                         onClick = {
                                                             userFilterRole = role
                                                             roleExpanded = false
@@ -5736,7 +5972,7 @@ fun AdminDashboardScreen(
                                             ) {
                                                 listOf("All", "Active", "Suspended").forEach { status ->
                                                     DropdownMenuItem(
-                                                        text = { Text(status, color = Color.White, fontSize = 11.sp) },
+                                                        text = { Text(status, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp) },
                                                         onClick = {
                                                             userFilterStatus = status
                                                             statusExpanded = false
@@ -5788,7 +6024,7 @@ fun AdminDashboardScreen(
                                             checkmarkColor = Color.White
                                         )
                                     )
-                                    Text("Select All (${filteredUsers.size})", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Select All (${filteredUsers.size})", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
 
                                 // Export & Delete actions
@@ -5826,7 +6062,7 @@ fun AdminDashboardScreen(
                                     onDismissRequest = { showConfirmBulkDelete = false },
                                     containerColor = NDCCharcoal,
                                     title = { Text("CONFIRM BULK DELETION", color = NDCRed, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                                    text = { Text("Are absolutely sure you want to permanently delete ${selectedUserIds.size} selected users? This action is irreversible.", color = Color.White, fontSize = 13.sp) },
+                                    text = { Text("Are absolutely sure you want to permanently delete ${selectedUserIds.size} selected users? This action is irreversible.", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) },
                                     confirmButton = {
                                         TextButton(
                                             onClick = {
@@ -5841,7 +6077,7 @@ fun AdminDashboardScreen(
                                     },
                                     dismissButton = {
                                         TextButton(onClick = { showConfirmBulkDelete = false }) {
-                                            Text("CANCEL", color = Color.White)
+                                            Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 )
@@ -5913,10 +6149,10 @@ fun AdminDashboardScreen(
                                                 )
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Column {
-                                                    Text(u.fullName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                                    Text(u.fullName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                                     Spacer(modifier = Modifier.height(2.dp))
                                                     Text("Role: ${u.role} • Status: ${u.status}", color = NDCGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                    Text("Region: ${u.region} • Constituency: ${u.constituency}", color = Color.LightGray, fontSize = 11.sp)
+                                                    Text("Region: ${u.region} • Constituency: ${u.constituency}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                                                     Text("Contact: ${u.phoneNumber} • ${u.email}", color = Color.Gray, fontSize = 10.sp)
                                                 }
                                             }
@@ -5990,7 +6226,7 @@ fun AdminDashboardScreen(
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Text(
                                                 text = "Set a temporary password for ${target.fullName}. It will be securely hashed before saving.",
-                                                color = Color.LightGray,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontSize = 13.sp
                                             )
                                             TextField(
@@ -6014,8 +6250,8 @@ fun AdminDashboardScreen(
                                                 colors = TextFieldDefaults.colors(
                                                     focusedContainerColor = NDCDarkBg,
                                                     unfocusedContainerColor = NDCDarkBg,
-                                                    focusedTextColor = Color.White,
-                                                    unfocusedTextColor = Color.White
+                                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                                                 )
                                             )
                                         }
@@ -6055,7 +6291,7 @@ fun AdminDashboardScreen(
                                             onClick = { resetTargetUser = null },
                                             enabled = !isResettingUserPassword
                                         ) {
-                                            Text("CANCEL", color = Color.LightGray)
+                                            Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 )
@@ -6117,8 +6353,8 @@ fun AdminDashboardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(cat.categoryName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Text(cat.description, color = Color.LightGray, fontSize = 11.sp, maxLines = 1)
+                                        Text(cat.categoryName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(cat.description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
                                     }
                                     IconButton(onClick = { quizViewModel.deleteCategory(cat.id) }) {
                                         Icon(Icons.Default.Delete, contentDescription = null, tint = NDCRed)
@@ -6130,7 +6366,7 @@ fun AdminDashboardScreen(
                         // Sponsor creation section
                         item {
                             Spacer(modifier = Modifier.height(24.dp))
-                            Divider(color = Color.LightGray)
+                            Divider(color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(modifier = Modifier.height(24.dp))
 
                             Text("SPONSOR CONFIGURATIONS", fontWeight = FontWeight.Bold, color = NDCGold, fontSize = 13.sp)
@@ -6266,8 +6502,8 @@ fun AdminDashboardScreen(
                                             Spacer(modifier = Modifier.width(10.dp))
                                         }
                                         Column {
-                                            Text(sp.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                            Text(sp.description, color = Color.LightGray, fontSize = 11.sp, maxLines = 1)
+                                            Text(sp.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Text(sp.description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
                                         }
                                     }
                                     IconButton(onClick = { quizViewModel.deleteSponsor(sp.id) }) {
@@ -6288,7 +6524,7 @@ fun AdminDashboardScreen(
                                 onValueChange = { auditLogSearchQuery = it },
                                 placeholder = { Text("Search logs (action/target)...") },
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = TextFieldDefaults.colors(focusedContainerColor = NDCDarkBg, unfocusedContainerColor = NDCDarkBg, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                                colors = TextFieldDefaults.colors(focusedContainerColor = NDCDarkBg, unfocusedContainerColor = NDCDarkBg, focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(
@@ -6321,7 +6557,7 @@ fun AdminDashboardScreen(
                                     onDismissRequest = { showConfirmClearAuditLogs = false },
                                     containerColor = NDCCharcoal,
                                     title = { Text("CLEAR ALL AUDIT LOGS", color = NDCRed, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                                    text = { Text("Are you absolutely sure you want to permanently clear all audit logs from this system? This action is irreversible.", color = Color.White, fontSize = 13.sp) },
+                                    text = { Text("Are you absolutely sure you want to permanently clear all audit logs from this system? This action is irreversible.", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp) },
                                     confirmButton = {
                                         TextButton(
                                             onClick = {
@@ -6336,7 +6572,7 @@ fun AdminDashboardScreen(
                                     },
                                     dismissButton = {
                                         TextButton(onClick = { showConfirmClearAuditLogs = false }) {
-                                            Text("CANCEL", color = Color.White)
+                                            Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 )
@@ -6363,8 +6599,8 @@ fun AdminDashboardScreen(
                                         Text(java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date(log.timestamp)), color = Color.Gray, fontSize = 11.sp)
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text(log.target, color = Color.White, fontSize = 12.sp)
-                                    Text("By: ${log.adminName}", color = Color.LightGray, fontSize = 10.sp)
+                                    Text(log.target, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+                                    Text("By: ${log.adminName}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                                 }
                             }
                         }
@@ -6403,7 +6639,7 @@ fun DatabaseSettingsScreen(
     val isLoading by quizViewModel.isFirebaseOpLoading.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.padding(16.dp)) {
-        Text("Database Connection Management", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+        Text("Database Connection Management", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         Spacer(modifier = Modifier.height(16.dp))
         
         // Status Indicator
@@ -6424,10 +6660,10 @@ fun DatabaseSettingsScreen(
         Spacer(modifier = Modifier.height(16.dp))
         
         if (isConnected) {
-            Text("Active Connection Details", style = MaterialTheme.typography.titleMedium, color = Color.White)
-            Text("Provider: $configProvider", color = Color.LightGray)
-            Text("URL: $dbUrl", color = Color.LightGray)
-            Text("Project ID: $projectId", color = Color.LightGray)
+            Text("Active Connection Details", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text("Provider: $configProvider", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("URL: $dbUrl", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Project ID: $projectId", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = onTestConnection, colors = ButtonDefaults.buttonColors(containerColor = NDCRed)) {
                 Text("DISCONNECT")
@@ -6446,7 +6682,7 @@ fun DatabaseSettingsScreen(
                         onClick = { onProviderChange(p) },
                         colors = RadioButtonDefaults.colors(selectedColor = NDCGreen, unselectedColor = Color.Gray)
                     )
-                    Text(p, color = Color.White, modifier = Modifier.align(Alignment.CenterVertically))
+                    Text(p, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.align(Alignment.CenterVertically))
                     Spacer(modifier = Modifier.width(8.dp))
                 }
             }
@@ -6458,7 +6694,7 @@ fun DatabaseSettingsScreen(
                 onValueChange = onDbUrlChange,
                 label = { Text("Database URL / Endpoint") },
                 modifier = Modifier.fillMaxWidth(),
-                colors = TextFieldDefaults.colors(focusedContainerColor = NDCDarkBg, unfocusedContainerColor = NDCDarkBg, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                colors = TextFieldDefaults.colors(focusedContainerColor = NDCDarkBg, unfocusedContainerColor = NDCDarkBg, focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface)
             )
             
             Spacer(modifier = Modifier.height(8.dp))
@@ -6468,7 +6704,7 @@ fun DatabaseSettingsScreen(
                 onValueChange = onProjectIdChange,
                 label = { Text("Project ID") },
                 modifier = Modifier.fillMaxWidth(),
-                colors = TextFieldDefaults.colors(focusedContainerColor = NDCDarkBg, unfocusedContainerColor = NDCDarkBg, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                colors = TextFieldDefaults.colors(focusedContainerColor = NDCDarkBg, unfocusedContainerColor = NDCDarkBg, focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface)
             )
             
             Spacer(modifier = Modifier.height(24.dp))
@@ -6479,7 +6715,7 @@ fun DatabaseSettingsScreen(
             
             Spacer(modifier = Modifier.height(16.dp))
             
-            Text("Setup Guide", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text("Setup Guide", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Spacer(modifier = Modifier.height(8.dp))
             
             val guide = when (configProvider) {
@@ -6487,7 +6723,7 @@ fun DatabaseSettingsScreen(
                 "Firebase" -> "1. Go to Firebase Console.\n2. Create a new project.\n3. Create a Firestore database.\n4. Get your Project ID from General settings.\n5. Add Service Account JSON credentials to AI Studio Secrets panel."
                 else -> "Consult your database provider's documentation to find the required API URL/Endpoint and Project ID. Keep sensitive keys in the AI Studio Secrets panel."
             }
-            Text(guide, color = Color.LightGray, fontSize = 14.sp)
+            Text(guide, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -6515,7 +6751,7 @@ fun DatabaseSettingsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     "If you are running on a real phone and cannot see data in the Firebase Console, run these diagnostics to verify connection or force sync local data to remote.",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -6594,7 +6830,7 @@ fun DatabaseSettingsScreen(
                         onClick = { quizViewModel.clearFirebaseStatusMessages() },
                         modifier = Modifier.align(Alignment.End)
                     ) {
-                        Text("CLEAR MESSAGES", color = Color.LightGray, fontSize = 11.sp)
+                        Text("CLEAR MESSAGES", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     }
                 }
             }

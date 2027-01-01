@@ -230,7 +230,7 @@ fun ConstituencyClashGameScreen(
                             Text("No Questions Available", color = NDCOffWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             Text(
                                 "Ask an admin to add questions to this challenge's quiz before playing.",
-                                color = Color(0xFF94A3B8),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.5.sp,
                                 textAlign = TextAlign.Center
                             )
@@ -307,12 +307,12 @@ fun ConstituencyClashGameScreen(
                                     Icon(
                                         Icons.Default.LocalFireDepartment,
                                         contentDescription = null,
-                                        tint = if (multiplier > 1) NDCGold else Color(0xFF94A3B8),
+                                        tint = if (multiplier > 1) NDCGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = "x$multiplier • $streak streak",
-                                        color = if (multiplier > 1) NDCGold else Color(0xFFCBD5E1),
+                                        color = if (multiplier > 1) NDCGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
                                     )
@@ -321,7 +321,7 @@ fun ConstituencyClashGameScreen(
 
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("$score", color = NDCGold, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                                Text("PTS", color = Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("PTS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -331,7 +331,7 @@ fun ConstituencyClashGameScreen(
                                 .fillMaxWidth()
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(Color.White.copy(alpha = 0.1f))
+                                .background(MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -464,7 +464,7 @@ fun ConstituencyClashGameScreen(
                             ) {
                                 Text(
                                     text = q.explanation,
-                                    color = Color(0xFFCBD5E1),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 12.sp,
                                     modifier = Modifier.padding(12.dp)
                                 )
@@ -634,7 +634,7 @@ fun TimelineBuilderGameScreen(
                     ) {
                         Text(
                             text = "Tap arrows or tap two cards to swap order",
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.5.sp,
                             modifier = Modifier.weight(1f)
                         )
@@ -715,7 +715,7 @@ fun TimelineBuilderGameScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.title, color = NDCOffWhite, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                                 if (item.hint.isNotBlank()) {
-                                    Text(item.hint, color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 15.sp)
+                                    Text(item.hint, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 15.sp)
                                 }
                             }
                             Column {
@@ -839,7 +839,7 @@ fun TimelineBuilderGameScreen(
                                     Text(item.yearLabel, color = NDCGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                                 if (item.hint.isNotBlank()) {
-                                    Text(item.hint, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text(item.hint, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -964,7 +964,7 @@ private fun ResultStatPill(label: String, value: String, modifier: Modifier = Mo
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(value, color = NDCOffWhite, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp)
+            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         }
     }
 }

@@ -212,7 +212,7 @@ fun AdminSmsManagerScreen(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Send single, regional, or bulk SMS alerts, test 6-digit OTP verification, manage reusable templates, and review delivery logs.",
-                color = Color(0xFF94A3B8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp
             )
@@ -247,7 +247,7 @@ fun AdminSmsManagerScreen(
                             )
                             Text(
                                 text = "Sender ID: $defaultSender • API v2.0",
-                                color = Color(0xFF94A3B8),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp
                             )
                         }
@@ -288,7 +288,7 @@ fun AdminSmsManagerScreen(
                     ) {
                         Text(
                             text = "Add MNOTIFY_API_KEY (and optional MNOTIFY_SENDER_ID) in the AI Studio Secrets panel, then rebuild. For public Play Store releases, route mNotify through a secure backend proxy (e.g. Cloud Functions) so keys are never inside the APK.",
-                            color = Color(0xFFFDE68A),
+                            color = NDCGold,
                             fontSize = 11.sp,
                             lineHeight = 15.sp,
                             modifier = Modifier.padding(10.dp)
@@ -307,7 +307,7 @@ fun AdminSmsManagerScreen(
                 }
 
                 balanceError?.let {
-                    Text(it, color = Color(0xFFFCA5A5), fontSize = 11.5.sp)
+                    Text(it, color = NDCRed, fontSize = 11.5.sp)
                 }
             }
         }
@@ -404,7 +404,7 @@ fun AdminSmsManagerScreen(
                         ) {
                             Text(
                                 text = "Targeting ${targetRecipients.size} active user phone number(s) from the directory.",
-                                color = Color(0xFFB8C7DC),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.5.sp,
                                 modifier = Modifier.padding(12.dp)
                             )
@@ -439,7 +439,7 @@ fun AdminSmsManagerScreen(
                     supportingText = {
                         Text(
                             "${messageBody.length} chars • $smsSegments SMS segment(s) per recipient",
-                            color = if (smsSegments > 1) NDCGold else Color(0xFF94A3B8),
+                            color = if (smsSegments > 1) NDCGold else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 10.5.sp
                         )
                     },
@@ -500,7 +500,7 @@ fun AdminSmsManagerScreen(
                     ) {
                         Text(
                             text = msg,
-                            color = if (sendIsError) Color(0xFFFECACA) else Color(0xFFBBF7D0),
+                            color = if (sendIsError) NDCRed else NDCGreen,
                             fontSize = 11.5.sp,
                             modifier = Modifier.padding(10.dp)
                         )
@@ -551,7 +551,7 @@ fun AdminSmsManagerScreen(
                 }
                 Text(
                     text = "Sends a cryptographically random 6-digit OTP (5-min expiry, 60s resend cooldown, max 5 tries).",
-                    color = Color(0xFF94A3B8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
                 OutlinedTextField(
@@ -614,7 +614,7 @@ fun AdminSmsManagerScreen(
                 ) {
                     Text(
                         text = if (otpCooldownSec > 0) "RESEND OTP IN ${otpCooldownSec}S" else "SEND TEST OTP",
-                        color = Color(0xFF070D19),
+                        color = com.example.ui.theme.LocalAppExtraColors.current.onGold,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -669,7 +669,7 @@ fun AdminSmsManagerScreen(
                 }
 
                 otpStatus?.let { msg ->
-                    Text(msg, color = if (otpIsError) Color(0xFFFCA5A5) else Color(0xFF86EFAC), fontSize = 11.5.sp)
+                    Text(msg, color = if (otpIsError) NDCRed else NDCGreen, fontSize = 11.5.sp)
                 }
             }
         }
@@ -778,7 +778,7 @@ fun AdminSmsManagerScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${tpl.name} • ${tpl.category}", color = NDCGold, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                                Text(tpl.body, color = Color(0xFFB8C7DC), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(tpl.body, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { messageBody = tpl.body }) {
@@ -810,7 +810,7 @@ fun AdminSmsManagerScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                    Text("No SMS or OTP logs yet.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text("No SMS or OTP logs yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
             }
         } else {
@@ -844,7 +844,7 @@ fun AdminSmsManagerScreen(
                         Text(log.messagePreview, color = NDCOffWhite, fontSize = 11.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             text = "${fmt.format(Date(log.timestamp))} • By ${log.sentByName} • ${log.providerMessage}",
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -863,7 +863,7 @@ fun AdminSmsManagerScreen(
             text = {
                 Text(
                     "Send this $smsSegments-segment SMS to ${targetRecipients.size} recipient(s) via mNotify?",
-                    color = Color(0xFFB8C7DC),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
             },

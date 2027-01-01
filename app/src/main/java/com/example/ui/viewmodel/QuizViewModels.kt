@@ -338,11 +338,17 @@ class QuizViewModel(
     private val userPreferences: UserPreferences
 ) : ViewModel() {
     
-    val isDarkTheme = userPreferences.isDarkThemeFlow.stateIn(viewModelScope, SharingStarted.Lazily, true)
+    val isDarkTheme = userPreferences.isDarkThemeFlow.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     fun toggleDarkTheme() {
         viewModelScope.launch {
             userPreferences.setDarkTheme(!isDarkTheme.value)
+        }
+    }
+
+    fun setDarkTheme(isDark: Boolean) {
+        viewModelScope.launch {
+            userPreferences.setDarkTheme(isDark)
         }
     }
 
@@ -653,8 +659,41 @@ class QuizViewModel(
     }
 
     // Leaderboard flow for specific quiz or category
+    private val lastSeenRanksByFilter = mutableMapOf<String, Map<String, Int>>()
+    private val lastRankDeltasByFilter = mutableMapOf<String, Map<String, Int?>>()
+
     fun fetchLeaderboard(quizId: String?, categoryId: String?, period: String) =
         repository.getLeaderboard(quizId, categoryId, period)
+
+    /**
+     * Compares incoming ordered leaderboard rows against the last recorded snapshot for [filterKey].
+     * Returns a map of playerKey -> rank delta:
+     *   - positive Int: moved up N places
+     *   - negative Int: moved down N places
+     *   - 0: unchanged
+     *   - null: new entry on this leaderboard (only after an initial snapshot exists)
+     */
+    fun recordAndDiffLeaderboardRanks(filterKey: String, orderedPlayerKeys: List<String>): Map<String, Int?> {
+        if (orderedPlayerKeys.isEmpty()) return emptyMap()
+        val currentMap = orderedPlayerKeys.mapIndexed { index, key -> key to (index + 1) }.toMap()
+        val previousMap = lastSeenRanksByFilter[filterKey]
+        if (previousMap == null) {
+            lastSeenRanksByFilter[filterKey] = currentMap
+            lastRankDeltasByFilter[filterKey] = currentMap.keys.associateWith { 0 }
+            return lastRankDeltasByFilter[filterKey].orEmpty()
+        }
+        // Only recompute deltas when the ranking order actually changes so re-composition preserves badges
+        if (previousMap == currentMap) {
+            return lastRankDeltasByFilter[filterKey] ?: currentMap.keys.associateWith { 0 }
+        }
+        val deltas = currentMap.mapValues { (key, newRank) ->
+            val oldRank = previousMap[key]
+            if (oldRank == null) null else (oldRank - newRank)
+        }
+        lastSeenRanksByFilter[filterKey] = currentMap
+        lastRankDeltasByFilter[filterKey] = deltas
+        return deltas
+    }
 
     // Admin activities
     fun createQuiz(
